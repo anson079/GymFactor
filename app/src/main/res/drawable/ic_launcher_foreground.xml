@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Barbell / Dumbbell Center Bar -->
+    <path
+        android:fillColor="#F4F6FC"
+        android:pathData="M38,51h32v6h-32z" />
+    <!-- Left Inner Weight Plate (Electric Lime) -->
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M32,40h6v28h-6z" />
+    <!-- Left Outer Weight Plate (Electric Lime) -->
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M26,45h6v18h-6z" />
+    <!-- Right Inner Weight Plate (Electric Lime) -->
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M70,40h6v28h-6z" />
+    <!-- Right Outer Weight Plate (Electric Lime) -->
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M76,45h6v18h-6z" />
+    <!-- Dynamic Lightning Accent -->
+    <path
+        android:fillColor="#C6F432"
+        android:pathData="M54,34L49,49h6l-3,13l11,-15h-7z" />
+</vector>

@@ -9,9 +9,9 @@ data class WorkoutRoutineEntity(
     val id: String,
     val name: String,
     val description: String,
-    val targetMuscles: String, // comma separated e.g. "Chest, Shoulders, Triceps"
-    val exerciseIdsJson: String, // comma separated or json exercise ids
-    val estimatedMinutes: Int = 45,
+    val targetMuscles: String,
+    val exerciseIdsJson: String,
+    val estimatedMinutes: Int,
     val isFavorite: Boolean = false,
     val isCustom: Boolean = false
 )

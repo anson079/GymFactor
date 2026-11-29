@@ -10,6 +10,6 @@ data class GymNoteEntity(
     val title: String,
     val content: String,
     val isPinned: Boolean = false,
-    val checklistItemsJson: String = "", // formatted checklist
+    val checklistItemsJson: String = "[]",
     val updatedAt: Long = System.currentTimeMillis()
 )

@@ -9,6 +9,7 @@ import com.example.data.local.GymDatabase
 import com.example.data.repository.GymRepository
 import com.example.ui.navigation.GymAppContainer
 import com.example.ui.theme.AppTheme
+import com.example.ui.theme.rememberGymThemeState
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -24,7 +25,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            AppTheme {
+            val gymThemeState = rememberGymThemeState()
+            AppTheme(gymThemeState = gymThemeState) {
                 GymAppContainer(repository = repository)
             }
         }

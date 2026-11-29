@@ -1,0 +1,1328 @@
+# GYMFACTOR — FINAL MASTER RELEASE AUDIT
+## Comprehensive Quality Assurance, Security, Performance, Functional Testing, Regression Testing and Android Production Release Readiness
+
+Act as a principal Android software engineer, senior QA architect, mobile security auditor, performance engineer, automation specialist, database reliability engineer, and Google Play release specialist.
+
+You are responsible for performing the FINAL comprehensive technical and functional audit of the existing GymFactor application before its first public release.
+
+Your mission is to:
+
+1. Independently inspect the entire application.
+2. Verify the current implementation of every feature.
+3. Execute all available automated tests.
+4. Perform extensive functional and regression testing.
+5. Identify reproducible defects, vulnerabilities, crashes, data-integrity issues, and performance problems.
+6. Diagnose the actual root cause of each confirmed issue.
+7. Implement the smallest safe correction for genuine release-blocking defects.
+8. Retest every correction.
+9. Verify that no existing functionality or visual design has regressed.
+10. Produce an honest, evidence-based final release-readiness report.
+
+This is the FINAL PRE-RELEASE AUDIT.
+
+It is not a redesign, feature-development task, architectural rewrite, or opportunity to simplify the existing application.
+
+The objective is to release the EXISTING GymFactor application in its current intended form, with its complete functionality preserved.
+
+---
+
+# SECTION 1 — ABSOLUTE CHANGE CONTROL
+
+## PRESERVE THE ENTIRE EXISTING APPLICATION
+
+The current GymFactor app has already undergone extensive development, feature implementation, visual refinement, and bug fixing.
+
+Its existing design and functionality are the acceptance baseline.
+
+Do not:
+- Redesign any screen.
+- Replace the Liquid Glass 2.0 design system.
+- Change colours, gradients, translucency, blur, reflections, lighting, shadows, or borders.
+- Change typography, font sizes, spacing, corner radii, or component proportions.
+- Change the Home screen composition.
+- Change the animated floating Gemini chatbot orb.
+- Reintroduce the removed large Gemini Coach Home card.
+- Replace existing glass surfaces with flat cards.
+- Change bottom navigation destinations or order.
+- Remove or disable any feature.
+- Replace real user data with mock data.
+- Simplify existing interactions.
+- Rewrite working components unnecessarily.
+- Perform broad refactoring.
+- Upgrade dependencies without a demonstrated technical need.
+- Change database schemas without a verified requirement.
+- Change authentication or API architecture unnecessarily.
+- Introduce new permissions or data collection without a clear requirement.
+
+Do not make changes merely because a different implementation looks cleaner.
+
+Every code modification must be justified by a reproducible defect, verified security issue, or demonstrated release requirement.
+
+## CHANGE MINIMIZATION
+
+Before editing any file, classify the proposed modification:
+
+A. Critical correction: directly fixes a reproducible crash, security problem, data-loss issue, or production-blocking defect.
+
+B. Required correction: directly fixes a verified core feature or compatibility problem.
+
+C. Optional improvement: improves code style, maintainability, or appearance without resolving a demonstrated issue.
+
+Only implement category A and B changes.
+
+Do not implement category C changes during this final audit.
+
+If a proposed correction could alter existing functionality, stored data, database migrations, authentication, API contracts, or user privacy, stop and explain the risk before making it.
+
+---
+
+# SECTION 2 — FREEZE AND BACK UP THE RELEASE BASELINE
+
+Before testing:
+
+1. Identify the current source-code revision.
+2. Identify the application version and build configuration.
+3. Record the current database schema and migration version.
+4. Identify the currently implemented feature set.
+5. Record the current automated test inventory.
+6. Preserve the existing working code as a recoverable checkpoint.
+7. Use a separate test environment and test account for destructive tests.
+
+Do not reset or overwrite real user data.
+
+Do not use production accounts or production records for destructive testing.
+
+If a version-control checkpoint is available, preserve the current revision before applying changes.
+
+Record all subsequent modifications in a change log.
+
+The audit must be repeatable.
+
+---
+
+# SECTION 3 — FULL PROJECT AND CONFIGURATION AUDIT
+
+Inspect the complete Android project.
+
+Identify:
+
+- Android application module.
+- Gradle configuration.
+- Android Gradle Plugin version.
+- Kotlin version.
+- Compose configuration, if applicable.
+- Application ID and package name.
+- Minimum supported Android version.
+- Target SDK configuration.
+- Version name and version code.
+- AndroidManifest.xml.
+- Runtime permissions.
+- Application entry points.
+- Navigation architecture.
+- UI components and shared design system.
+- State management.
+- Room database or other persistence implementation.
+- Database schema and migration history.
+- Network clients and API integrations.
+- Gemini AI integration.
+- Image-processing pipeline.
+- Exercise database.
+- Workout and routine data models.
+- Background tasks and timers.
+- Notification configuration, if implemented.
+- Logging configuration.
+- Release and signing configuration.
+- Existing automated tests.
+
+Verify that the application is configured for its intended release platform.
+
+Check for:
+- Missing resources.
+- Incorrect package references.
+- Invalid manifest entries.
+- Missing permissions.
+- Incorrect resource IDs.
+- Broken imports.
+- Unused or duplicate configurations.
+- Incorrect ProGuard or R8 rules.
+- Debug-only code accidentally included in release.
+- Missing release dependencies.
+- Incompatible library versions.
+
+Do not upgrade compatible dependencies without a specific reason.
+
+---
+
+# SECTION 4 — COMPLETE BUILD AND STATIC ANALYSIS
+
+Execute the actual available build and analysis commands.
+
+At minimum, where supported:
+
+- Clean project build.
+- Debug compilation.
+- Release compilation.
+- Unit tests.
+- Robolectric tests.
+- Instrumentation tests.
+- Lint.
+- Kotlin static analysis.
+- Type checking.
+- Resource validation.
+- Dependency compatibility checks.
+- Test report generation.
+
+Check the complete application for:
+
+- Compilation errors.
+- Missing symbols.
+- Invalid imports.
+- Undefined references.
+- Incorrect component state.
+- Unsafe casts.
+- Null-pointer risks.
+- Unhandled exceptions.
+- Unhandled coroutines.
+- Incorrect lifecycle handling.
+- Race conditions.
+- Duplicate event listeners.
+- Memory leaks.
+- Unclosed resources.
+- Unhandled network responses.
+- Incorrect JSON parsing.
+- Inconsistent date handling.
+- Broken asset references.
+- Invalid navigation destinations.
+- Unnecessary application permissions.
+- Incorrect background-thread usage.
+
+Do not suppress warnings merely to obtain a successful build.
+
+Do not conceal an error with a fallback that makes a broken feature appear operational.
+
+Distinguish warnings from errors and assess their real release impact.
+
+---
+
+# SECTION 5 — COMPLETE FUNCTIONAL APPLICATION TESTING
+
+Test the actual implementation of every existing screen.
+
+## A. Home Screen
+
+Verify:
+
+- Home screen loads correctly.
+- User-specific information is displayed correctly.
+- Featured workout is correct.
+- Change workout action works.
+- Start Workout action works.
+- Training-plan navigation works.
+- Streak calculation is accurate.
+- Session count is accurate.
+- Training volume is correct.
+- Weekly activity corresponds to saved completed workouts.
+- Icons and buttons respond correctly.
+- Scrolling is stable.
+- Navigation back to Home restores the correct state.
+- No mock activity or fabricated statistics appear.
+
+Confirm that the current Home layout remains visually identical to the accepted baseline.
+
+## B. Bottom Navigation
+
+Verify all five existing navigation destinations in their current order:
+
+1. Home.
+2. Exercises.
+3. Routines.
+4. Progress.
+5. History.
+
+Test:
+- Destination navigation.
+- Active-state indication.
+- Repeated navigation.
+- Back-button behavior.
+- Screen-state retention.
+- Deep navigation where supported.
+- Navigation while dialogs or bottom sheets are open.
+- Navigation after backgrounding and resuming the application.
+
+No destination may become inaccessible.
+
+## C. Active Workout
+
+This must receive particularly thorough testing.
+
+Exercise management:
+- Add exercise.
+- Remove exercise.
+- Change exercise.
+- Reorder exercises, if supported.
+- Add sets.
+- Remove sets.
+- Edit sets.
+- Navigate between exercises.
+
+Numeric inputs:
+- Enter single-digit values.
+- Enter multi-digit values.
+- Enter decimal weights.
+- Edit existing values.
+- Delete and replace values.
+- Clear fields.
+- Save and reload values.
+
+Test representative values:
+- 20.0
+- 60.0
+- 100.0
+- 140.0
+- 200.0
+- 8 repetitions.
+- 10 repetitions.
+- 12 repetitions.
+- 15 repetitions.
+
+Verify:
+- No horizontal clipping.
+- No vertical clipping.
+- No truncated digits.
+- No hidden decimals.
+- No text overlapping input boundaries.
+- Inputs remain fully editable.
+- Keyboard behavior is correct.
+- Input focus is stable.
+- Set headings and numeric columns remain aligned.
+- Inputs work on narrow Android displays.
+
+KG/LBS:
+- KG selection.
+- LBS selection.
+- Correct conversion using 1 kg = 2.20462262185 lbs.
+- Correct decimal handling.
+- No double conversion.
+- No cumulative rounding error.
+- Repetitions remain unchanged.
+- Preference persists after restart.
+- Previously saved workout values remain correctly interpreted.
+- Changing units does not corrupt historical records.
+
+Set and timer operations:
+- Mark set complete.
+- Undo completion where supported.
+- Add set.
+- Delete set.
+- Edit completed set.
+- Start rest timer.
+- Pause rest timer.
+- Resume rest timer.
+- Reset timer.
+- Change timer duration.
+- Finish timer.
+- Navigate away during timer operation.
+- Background and resume the application.
+
+Workout completion:
+- Correct duration.
+- Correct exercise count.
+- Correct set count.
+- Correct weights and repetitions.
+- Correct volume calculations.
+- Save completed workout.
+- Prevent duplicate saves.
+- Recover appropriately from interruptions.
+- Preserve saved data after restart.
+
+## D. Exercise Database
+
+Independently verify the expanded GymFactor exercise catalogue.
+
+The previous QA report recorded 694 unique built-in exercises and 39 preserved legacy IDs.
+
+Treat those as expected baseline values, not facts to assume without inspection.
+
+Verify:
+- Actual built-in exercise count.
+- Actual unique IDs.
+- Canonical exercise-name uniqueness.
+- Duplicate aliases.
+- Duplicate records.
+- Category accuracy.
+- Muscle-group accuracy.
+- Equipment relationships.
+- Tracking configuration.
+- Exercise variation relationships.
+- Exercise detail metadata.
+- Stable legacy IDs.
+- Custom exercise separation.
+
+Do not modify the catalogue merely to match a reported count.
+
+Do not invent missing exercises or data during this QA audit.
+
+Search tests must include:
+- Bayesian curl.
+- Barbell bench press.
+- Incline dumbbell press.
+- Lat pulldown.
+- Seated cable row.
+- Romanian deadlift.
+- Leg extension.
+- Pull-up.
+- Cable curl.
+- Goblet squat.
+
+Verify:
+- Exact search.
+- Partial search.
+- Case-insensitive search.
+- Alias search.
+- Common spelling variations.
+- Muscle-group filters.
+- Equipment filters.
+- Combined filters.
+- Clearing filters.
+- Empty results.
+
+Exercise detail:
+- Correct name.
+- Correct primary and secondary muscle information.
+- Correct equipment.
+- Correct instructions.
+- Correct tracking type.
+- Correct variations.
+- Correct alternatives.
+- Favourite functionality.
+- Add-to-workout functionality.
+- Add-to-routine functionality.
+
+Confirm that all existing routines and workout-history records continue referencing their original exercises.
+
+## E. Routines and Training Plans
+
+Test:
+- Create routine.
+- Edit routine.
+- Save routine.
+- Reload routine.
+- Add exercises.
+- Remove exercises.
+- Reorder exercises.
+- Edit set configurations.
+- Start workout from routine.
+- Complete workout generated from routine.
+- Archive or delete routine where supported.
+- Restore or handle archived routines where supported.
+
+Verify that no routine becomes corrupted when the exercise catalogue is expanded.
+
+## F. Progress and Performance
+
+Test all existing statistics and visualizations.
+
+Verify:
+- Workout totals.
+- Session counts.
+- Training volume.
+- Personal records.
+- Exercise-specific progress.
+- Weekly and monthly summaries.
+- Historical comparisons.
+- Date aggregation.
+- Unit conversions.
+
+Verify calculations against underlying stored records, not just the displayed UI.
+
+Do not fabricate data to make charts or statistics appear populated.
+
+## G. History Calendar
+
+Verify:
+- Calendar visibility.
+- Month navigation.
+- Year navigation.
+- Correct weekday alignment.
+- Leap years.
+- Month boundaries.
+- Correct date indicators.
+- Selected-date styling.
+- Today's indicator.
+- Empty-date selection.
+- Multiple workouts on one date.
+- Completed-workout details.
+- Historical exercise records.
+- Monthly activity totals.
+- Volume summaries.
+
+Test timezone-sensitive records and workouts completed near midnight.
+
+A workout must appear on the correct local date.
+
+Do not treat started but uncompleted workouts as completed workouts.
+
+Preserve every existing history record.
+
+## H. Friends and Social Features
+
+If these features exist in the current application, verify:
+- Real user retrieval.
+- Friend relationships.
+- Activity feeds.
+- User identity.
+- Workout sharing, if implemented.
+- Profile links.
+- Empty states.
+- Network failure handling.
+
+Never generate fake users, fake friends, or fabricated workout events.
+
+---
+
+# SECTION 6 — GEMINI VISUAL COACH: PRODUCTION-LEVEL VERIFICATION
+
+This feature must be tested against the actual configured Gemini provider.
+
+Do not treat local mock responses or test fixtures as evidence of a working production AI integration.
+
+## Text conversations
+
+Verify:
+- New conversation.
+- Normal text message.
+- Actual Gemini response.
+- Conversation context.
+- Follow-up questions.
+- Long conversation handling.
+- Empty message handling.
+- Loading state.
+- Error state.
+- Retry behavior.
+- Duplicate-send prevention.
+- Markdown rendering.
+
+The chatbot must behave as a genuine conversational AI assistant, not a fixed questionnaire or hardcoded response generator.
+
+## Real multimodal image processing
+
+Verify that actual supported image content is included in the Gemini request.
+
+Test:
+- One camera photo.
+- One gallery photo.
+- Multiple images.
+- Four-image maximum.
+- Attempt to attach a fifth image.
+- Remove attachment.
+- Replace attachment.
+- Cancel camera.
+- Cancel gallery.
+- Submit images with accompanying text.
+- Submit images without text.
+- Follow-up question about previously submitted images.
+
+Confirm that:
+- Actual image data reaches the Gemini model.
+- Correct MIME types are used.
+- The selected Gemini model supports the request.
+- Images are associated with the correct conversation message.
+- The AI response is generated by the real configured provider.
+- No canned response is presented as genuine image analysis.
+- API failures are communicated clearly.
+
+## Image orientation
+
+Verify:
+- Portrait images.
+- Landscape images.
+- Rotated photographs.
+- Mirrored EXIF orientations.
+- Images with normal orientation metadata.
+- Images without EXIF metadata.
+- Images already normalized by the platform.
+
+The preview, sent message, and AI input must all show consistent orientation.
+
+No double rotation, accidental mirroring, unintended cropping, or stretching.
+
+## AI response quality and safety
+
+Verify that the chatbot:
+- Answers the user's actual question.
+- Uses relevant previous conversation context.
+- Does not produce repetitive canned reports.
+- Does not fabricate observations.
+- Acknowledges uncertainty.
+- Does not provide unsupported medical diagnoses.
+- Does not score physical attractiveness or rank bodies against idealized standards.
+- Provides practical, evidence-grounded training guidance.
+- Does not encourage extreme dieting, dangerous exercise, or unsafe body-transformation practices.
+
+## Production credentials and connectivity
+
+Verify the actual release configuration.
+
+Check:
+- Production Gemini credentials are configured.
+- No placeholder or missing API key is silently accepted.
+- No fake fallback response is presented as a successful AI answer.
+- Network failures are handled.
+- Provider rate limits are handled.
+- Timeouts are handled.
+- Credentials are not exposed in application source, resources, logs, or APK/AAB files.
+
+If the current architecture calls Gemini directly from the Android client, carefully inspect how the API key is protected. A key embedded in an APK can be extracted; do not treat obfuscation alone as secure credential storage.
+
+If a secure backend or provider-supported restricted credential architecture is required, report it as a release blocker and explain the minimum safe change.
+
+Do not print, rotate, or disclose any actual secret.
+
+---
+
+# SECTION 7 — CAMERA, GALLERY AND IMAGE PRIVACY
+
+Verify:
+- Runtime camera permission.
+- Permission denial.
+- Permission permanently denied.
+- Camera unavailable.
+- System photo picker.
+- Gallery cancellation.
+- Image format validation.
+- Corrupt image handling.
+- Oversized image handling.
+- Four-image cap.
+- Image compression.
+- Image quality.
+- Image memory usage.
+- Temporary resource cleanup.
+- Network upload handling.
+- Retry behavior.
+
+Use scoped system photo selection wherever available and appropriate.
+
+Never request unrestricted photo-library access when a scoped picker is sufficient.
+
+Do not log image bytes or base64 payloads.
+
+Verify that image content is transmitted only through the intended AI processing path and follows the application's stated retention policy.
+
+---
+
+# SECTION 8 — DATABASE INTEGRITY AND MIGRATION SAFETY
+
+Perform a complete data-integrity audit.
+
+Inspect:
+- Room database configuration.
+- Schema version.
+- Migration history.
+- Entity definitions.
+- Primary keys.
+- Foreign keys.
+- Indexes.
+- DAO queries.
+- Transaction boundaries.
+- Existing workout records.
+- Exercise IDs.
+- Custom exercises.
+- Routines.
+- User preferences.
+
+The previous report identified Room database schema version 4. Verify the actual version and migration chain rather than assuming it remains unchanged.
+
+Test:
+1. Fresh installation.
+2. Upgrade from the previous supported database version.
+3. Upgrade with populated workout history.
+4. Upgrade with saved routines.
+5. Upgrade with custom exercises.
+6. Upgrade with multiple saved exercise references.
+7. Reopening the database after upgrade.
+8. Repeated migration attempts where applicable.
+
+Verify:
+- No data loss.
+- No duplicate records.
+- No dangling exercise references.
+- No corrupted workouts.
+- No reset user settings.
+- No invalid historical units.
+- No migration crashes.
+
+Use isolated test databases.
+
+Never run destructive migration or reset commands on real user data.
+
+If a migration cannot be safely verified, report it as a release blocker rather than experimenting on production data.
+
+---
+
+# SECTION 9 — SECURITY AUDIT
+
+Perform a practical Android security review.
+
+Inspect:
+- Hardcoded API keys.
+- Exposed secrets.
+- Debug credentials.
+- Release logging.
+- Network security configuration.
+- HTTPS usage.
+- Insecure cleartext traffic.
+- Exported Android components.
+- Intent handling.
+- Deep links.
+- Content providers.
+- File-sharing configuration.
+- WebView configuration, if present.
+- Runtime permissions.
+- Sensitive local storage.
+- Database backup rules.
+- Temporary image files.
+- Authentication sessions.
+- Network request authorization.
+- Input validation.
+- Error messages that may expose private details.
+
+Verify that:
+- Production credentials are not hardcoded in the client.
+- Sensitive logs are disabled in release.
+- Network traffic uses appropriate secure connections.
+- Unexpected exported components are not accessible.
+- File-provider permissions are appropriately restricted.
+- Image files are not unintentionally exposed to other applications.
+- User-specific data is properly isolated.
+
+Do not disable useful functionality to pass a security check.
+
+Do not rotate or invalidate production credentials during this audit.
+
+Clearly identify any issue that cannot be resolved without changing the architecture.
+
+---
+
+# SECTION 10 — USER PRIVACY AND DATA HANDLING
+
+Inspect the data collected and processed by GymFactor.
+
+Create an inventory of:
+- Profile information.
+- Workout records.
+- Exercise history.
+- User preferences.
+- Images submitted to Gemini.
+- Chat messages.
+- Authentication information.
+- Analytics information, if collected.
+- Device permissions.
+- Any other personal information stored or transmitted.
+
+Verify:
+- Data is collected only for documented functionality.
+- User data is not unintentionally shared between accounts.
+- AI image-processing behavior is disclosed accurately.
+- Temporary image data is handled appropriately.
+- Secrets are not logged.
+- Personal data is not sent to unrelated services.
+- Destructive actions have clear confirmation.
+- Existing data-deletion behavior works as documented.
+- Backups and retention behavior are understood.
+
+Check whether the application has an accessible privacy policy and whether its claims match the actual implementation.
+
+Do not claim privacy-policy or regulatory compliance without evidence.
+
+---
+
+# SECTION 11 — ANDROID COMPATIBILITY AND DEVICE TESTING
+
+Test the application across the Android environments supported by the project's declared minimum and target versions.
+
+Use available emulators and real devices where possible.
+
+Test:
+- Small-screen Android devices.
+- Standard phone screens.
+- Larger phone screens.
+- Different display densities.
+- Supported Android OS versions.
+- Different font scales.
+- Normal and large accessibility text.
+- Portrait orientation.
+- Landscape orientation where supported.
+- System dark and light configurations where applicable.
+- Navigation gestures.
+- System back button.
+- Keyboard visibility.
+- Safe areas and display cutouts.
+
+Check:
+- Clipping.
+- Overlapping controls.
+- Horizontal overflow.
+- Missing elements.
+- Incorrect image scaling.
+- Incorrect text wrapping.
+- Unresponsive buttons.
+- Inaccessible touch targets.
+- Keyboard obstructing controls.
+- Unexpected layout changes.
+
+Preserve the existing Liquid Glass appearance in all supported configurations.
+
+Do not declare real-device verification complete if only emulator tests were performed.
+
+---
+
+# SECTION 12 — ACCESSIBILITY AND USABILITY
+
+Perform a targeted accessibility review without redesigning the interface.
+
+Inspect:
+- Content descriptions.
+- Accessibility labels.
+- Semantic roles.
+- TalkBack navigation.
+- Touch-target sizes.
+- Focus order.
+- Keyboard navigation where appropriate.
+- Text scaling.
+- Contrast.
+- Error announcements.
+- Dialog accessibility.
+- Form validation feedback.
+
+Check reduced-motion handling where implemented.
+
+Do not remove the app's animations or premium visual identity.
+
+Correct only genuine accessibility defects.
+
+---
+
+# SECTION 13 — PERFORMANCE, MEMORY AND BATTERY
+
+Measure or inspect actual performance where the environment permits.
+
+Test:
+- Cold application launch.
+- Warm launch.
+- Home screen rendering.
+- Exercise library loading.
+- Exercise search.
+- Exercise filtering.
+- Calendar navigation.
+- Workout entry interactions.
+- Timer operation.
+- Chat message rendering.
+- Image selection and preparation.
+- Four-image processing.
+- Scrolling.
+- Screen transitions.
+- Floating orb animation.
+- Background and resume behavior.
+
+Inspect:
+- Excessive recomposition.
+- Unnecessary rerenders.
+- Main-thread blocking.
+- Slow database queries.
+- Unnecessary network requests.
+- Repeated image decoding.
+- Excessive memory allocation.
+- Memory leaks.
+- Unreleased resources.
+- Expensive visual effects.
+- Background tasks that do not terminate.
+
+Verify that the app remains responsive during heavy image processing.
+
+Do not disable glass effects or animations as a shortcut for passing performance checks.
+
+Only optimize a measurable issue.
+
+---
+
+# SECTION 14 — CRASH, INTERRUPT AND RECOVERY TESTING
+
+Simulate realistic interruptions:
+
+- Application backgrounded during workout.
+- Application backgrounded during timer.
+- Application killed during an unsaved edit.
+- Temporary network loss.
+- Gemini request timeout.
+- Image upload interruption.
+- Camera permission denial.
+- Gallery cancellation.
+- Device rotation, where supported.
+- Rapid navigation.
+- Repeated tapping on primary actions.
+- Application process recreation.
+- Application restart after saving a workout.
+
+Verify that:
+- No unrecoverable crash occurs.
+- Saved data remains intact.
+- Unsent messages are handled consistently.
+- Duplicate operations are prevented.
+- Timers behave according to their documented lifecycle.
+- Invalid states are recovered gracefully.
+- The user receives clear feedback when an operation cannot complete.
+
+Never use destructive tests against real user data.
+
+---
+
+# SECTION 15 — VISUAL REGRESSION TESTING
+
+The existing GymFactor Liquid Glass 2.0 design is the visual source of truth.
+
+Compare current screen rendering against the accepted design baseline or existing reference screenshots.
+
+Inspect:
+- Home.
+- Exercise Library.
+- Exercise Details.
+- Routines.
+- Progress.
+- Active Workout.
+- History Calendar.
+- Profile.
+- Settings.
+- Gemini Visual Coach.
+- Camera/gallery attachment surfaces.
+- Dialogs.
+- Bottom navigation.
+
+Verify:
+- Midnight obsidian backgrounds.
+- Electric-lime accents.
+- Existing transparency.
+- Frosted glass materials.
+- Reflective borders.
+- Blue/violet spectral highlights.
+- Shadows and depth.
+- Existing typography.
+- Original spacing.
+- Existing icons.
+- Floating orb animation.
+
+No screen should unexpectedly revert to a flat generic UI.
+
+No component should become visually inconsistent due to a bug fix.
+
+Do not make aesthetic changes during this final audit.
+
+Any necessary visual correction must be restricted to a demonstrated functional defect such as clipped numbers or inaccessible controls.
+
+---
+
+# SECTION 16 — GOOGLE PLAY PRODUCTION RELEASE READINESS
+
+Prepare the application for an Android production release without automatically publishing it.
+
+Verify the latest applicable Google Play requirements using official documentation where external verification is available.
+
+Do not rely on remembered or outdated target API requirements.
+
+Inspect:
+
+## Application identity
+
+- Correct application ID.
+- Correct application name.
+- Correct version name.
+- Correct version code.
+- App icon.
+- Launch icon.
+- Display name.
+- Release build configuration.
+
+## Release compilation
+
+- Production build type.
+- Release dependencies.
+- R8 and ProGuard configuration.
+- Resource shrinking configuration.
+- Minification compatibility.
+- Required native resources.
+- Correct manifest configuration.
+- No debug-only features.
+- No placeholder endpoints.
+- No development API keys.
+- No test accounts or debug credentials.
+
+## Signing
+
+- Correct release signing configuration.
+- Secure handling of signing credentials.
+- No private signing key committed to source control.
+- No signing passwords printed in logs.
+- Correct distinction between debug and release builds.
+
+Never invent signing credentials or generate a replacement production key without explicit authorization and a clear recovery plan.
+
+## Android App Bundle
+
+If the project is configured for Google Play, build the release Android App Bundle (.aab).
+
+Verify:
+- Bundle successfully generated.
+- Correct application ID.
+- Correct version code.
+- Correct release build type.
+- Correct signing configuration.
+- No unexpected debug configuration.
+- Required assets included.
+- Expected application modules included.
+
+Perform appropriate bundle validation and installation checks wherever tools permit.
+
+Do not upload the app to Google Play or publish it automatically.
+
+## Store and policy readiness
+
+Review whether the application has the necessary information for:
+- App name and description.
+- Privacy policy.
+- Data Safety declarations.
+- Age/content rating.
+- Health and fitness-related disclosures.
+- Camera and photo access disclosures.
+- AI-provider data processing disclosures.
+- Account and data deletion information, where applicable.
+- App permissions and their declared purposes.
+
+Verify all relevant current requirements through official Google Play and Android documentation.
+
+Do not claim policy compliance based solely on the existence of a privacy policy or a successful APK build.
+
+Flag any unknown declaration or missing documentation.
+
+---
+
+# SECTION 17 — FITNESS AND AI SAFETY CHECKS
+
+Verify that the fitness-related features communicate responsibly.
+
+Check:
+- Exercise instructions do not contain obviously unsafe or contradictory directions.
+- Workout logging does not silently corrupt records.
+- Rest timers operate as intended.
+- The chatbot does not fabricate medical diagnoses.
+- The chatbot does not encourage extreme dieting or dangerous training practices.
+- Image analysis does not invent measurements or physical observations.
+- The chatbot communicates uncertainty when image evidence is insufficient.
+- Fitness recommendations remain appropriate, actionable, and evidence-grounded.
+
+Do not change the application's intended features or add unsupported medical claims.
+
+---
+
+# SECTION 18 — ROOT-CAUSE REPAIR PROCEDURE
+
+For every confirmed defect:
+
+1. Reproduce the problem.
+2. Record the exact affected feature.
+3. Record the reproduction steps.
+4. Capture relevant logs or test failures.
+5. Identify the actual root cause.
+6. Classify its severity.
+7. Identify the smallest affected code area.
+8. Implement the smallest safe correction.
+9. Run the relevant targeted test.
+10. Run regression tests for the affected feature.
+11. Verify that unrelated behavior remains unchanged.
+
+Use this severity classification:
+
+P0 — Critical:
+Security vulnerability, application data loss, unrecoverable crash, broken production release, exposed credentials, or serious authentication failure.
+
+P1 — High:
+Core functionality broken, workout saving failure, incorrect exercise references, corrupted history, major Gemini integration failure, or significant data integrity problem.
+
+P2 — Medium:
+A reproducible feature defect with a workaround, incorrect secondary behavior, or compatibility issue affecting a subset of supported devices.
+
+P3 — Low:
+Minor cosmetic inconsistency, non-blocking warning, or small usability issue.
+
+## Repair permissions
+
+You may fix confirmed P0, P1, and release-critical P2 defects using minimal changes.
+
+For a correction that could alter database contents, authentication, production credentials, privacy behavior, API contracts, or core business logic, provide the risk and proposed correction before applying it.
+
+Do not automatically implement P3 cosmetic enhancements.
+
+Do not suppress errors.
+
+Do not hide a broken feature behind fake success messages or placeholder responses.
+
+Do not claim a defect was fixed unless it was retested successfully.
+
+---
+
+# SECTION 19 — REGRESSION TESTING AFTER ALL FIXES
+
+After applying any permitted fixes, rerun the relevant tests.
+
+At minimum:
+
+- Complete production build.
+- All available unit tests.
+- All available Robolectric tests.
+- Integration tests.
+- Database migration tests.
+- Exercise catalogue tests.
+- Workout input tests.
+- Calendar tests.
+- KG/LBS conversion tests.
+- Image orientation tests.
+- Multimodal chatbot tests.
+- Navigation tests.
+- Relevant UI tests.
+
+Repeat the original reproduction steps for every fixed bug.
+
+Verify that previously passing tests still pass.
+
+Verify that no new warnings or failures have been introduced.
+
+If a test cannot run because an emulator, device, internet connection, external API, or environment dependency is unavailable, label it NOT TESTED.
+
+Do not manufacture test results.
+
+---
+
+# SECTION 20 — FINAL GO / NO-GO DECISION
+
+Do not declare the application production-ready merely because the Gradle build succeeds or the unit tests pass.
+
+Use the following release gate.
+
+## GO — READY FOR RELEASE CANDIDATE
+
+Only recommend GO when:
+- Release build succeeds.
+- No P0 or P1 issues remain.
+- No known critical security issue remains.
+- No unresolved data-integrity issue remains.
+- Core workout creation, editing, saving, and history work.
+- Exercise search and selection work.
+- KG/LBS handling is correct.
+- The calendar is correct.
+- The Gemini integration has been verified against the actual configured provider.
+- Camera/gallery attachment and image orientation work.
+- The main user flows have been tested.
+- The signed release bundle is correctly configured.
+- No known major visual regression exists.
+- Required store and privacy documentation has been reviewed.
+
+Clearly identify any remaining P2 or P3 issues.
+
+## NO-GO — NOT READY FOR RELEASE
+
+Recommend NO-GO if:
+- The release build fails.
+- A core feature is broken.
+- Data may be lost or corrupted.
+- Credentials are exposed.
+- Actual Gemini connectivity is unverified where the feature is advertised.
+- Release signing is invalid.
+- Required permissions or privacy disclosures are materially incorrect.
+- Critical compatibility issues remain.
+- Required release checks could not be performed and the risk is material.
+
+Never issue a GO verdict merely to satisfy the release request.
+
+---
+
+# SECTION 21 — FINAL RELEASE AUDIT REPORT
+
+Produce a detailed, evidence-based report using this structure.
+
+## A. Overall release verdict
+
+Choose one:
+
+- GO — Ready for release candidate testing.
+- NO-GO — Critical issues remain.
+- CONDITIONAL GO — Only explicitly identified non-critical conditions remain.
+
+Explain the decision.
+
+## B. Build and compilation
+
+Report:
+- Debug build result.
+- Release build result.
+- App Bundle result.
+- Static analysis result.
+- Dependency result.
+- Build warnings.
+- Build errors.
+
+## C. Automated testing
+
+Report:
+- Number of tests discovered.
+- Number of tests executed.
+- Passed tests.
+- Failed tests.
+- Skipped tests.
+- Error count.
+- Coverage information, if actually measured.
+
+## D. Feature verification matrix
+
+Report actual statuses for:
+
+- Home.
+- Navigation.
+- Active Workout.
+- Numeric inputs.
+- KG/LBS.
+- Rest timer.
+- Exercise database.
+- Exercise search.
+- Exercise filters.
+- Exercise details.
+- Routines.
+- Progress.
+- History calendar.
+- Profile.
+- Settings.
+- Gemini text conversations.
+- Gemini image analysis.
+- Camera.
+- Gallery.
+- Four-image support.
+- EXIF orientation.
+- Persistence.
+- Privacy.
+- Security.
+- Performance.
+- Android compatibility.
+- Accessibility.
+
+Use these exact statuses:
+
+PASS — Tested and verified.
+
+FAIL — A defect was reproduced.
+
+FIXED — A defect was corrected and successfully retested.
+
+NOT TESTED — The required environment or capability was unavailable.
+
+NEEDS REVIEW — Evidence is incomplete.
+
+## E. Exercise database verification
+
+Report:
+- Actual total number of built-in exercises.
+- Unique ID count.
+- Duplicate ID count.
+- Duplicate canonical name count.
+- Legacy ID preservation count.
+- Category distribution.
+- Invalid records.
+- Broken workout references.
+
+Do not count aliases or user-created exercises as built-in exercises.
+
+## F. Security and privacy
+
+Report:
+- Exposed secret scan result.
+- Network security review.
+- Android permissions review.
+- Image handling and retention.
+- Data isolation.
+- Logging and diagnostics.
+- Privacy policy review.
+- Outstanding security concerns.
+
+Never include real credentials in this report.
+
+## G. Confirmed bug list
+
+For each issue, include:
+- Severity.
+- Feature.
+- Reproduction steps.
+- Root cause.
+- Files changed.
+- Correction.
+- Retest result.
+
+## H. Remaining issues
+
+List unresolved defects, limitations, and unavailable tests.
+
+Explain whether each issue blocks publication.
+
+## I. Exact source changes
+
+List every modified file.
+
+For each file explain:
+- Why it was changed.
+- What was changed.
+- Whether user-visible behavior changed.
+- Which tests verified the modification.
+
+Clearly state whether dependencies, database schemas, APIs, permissions, or application architecture were changed.
+
+## J. Release artifacts
+
+Report whether:
+- The release APK was generated, if required.
+- The release AAB was generated.
+- Signing was verified.
+- Bundle installation was tested.
+- Application identity and version were verified.
+
+Do not claim an artifact exists unless it was actually generated and its output path is known.
+
+---
+
+# FINAL NON-NEGOTIABLE INSTRUCTIONS
+
+This is the final pre-publication quality audit for GymFactor.
+
+Preserve the complete existing app.
+
+Preserve every feature.
+
+Preserve all saved training data.
+
+Preserve the exact intended Liquid Glass 2.0 visual identity.
+
+Preserve the current navigation and interactions.
+
+Do not redesign, simplify, or rewrite working code.
+
+Fix only confirmed defects and genuine release blockers.
+
+Verify every claimed correction.
+
+Use isolated test data for destructive testing.
+
+Never expose secrets.
+
+Never fabricate test results.
+
+Never claim real-device, API, security, or production verification that was not performed.
+
+Do not automatically publish the app.
+
+Do not silently make risky production changes.
+
+**Your responsibility is to determine whether the existing GymFactor application is genuinely ready for public release, resolve every safely repairable critical defect, and provide an honest final GO / NO-GO decision.**

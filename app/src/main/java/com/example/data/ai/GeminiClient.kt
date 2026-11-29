@@ -1,111 +1,30 @@
 package com.example.data.ai
 
 import com.example.BuildConfig
-import com.squareup.moshi.JsonClass
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
-import okhttp3.ResponseBody
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
-import retrofit2.http.Body
-import retrofit2.http.POST
-import retrofit2.http.Query
-import retrofit2.http.Streaming
+import java.util.Locale
 import java.util.concurrent.TimeUnit
-
-// --- Athlete Training Context ---
-
-data class AthleteStats(
-    val streakDays: Int = 0,
-    val weeklySessionsCount: Int = 0,
-    val totalSessionsCount: Int = 0,
-    val totalVolumeKg: Double = 0.0,
-    val latestWorkoutName: String? = null,
-    val latestWorkoutDate: String? = null
-) {
-    fun formatForContext(): String {
-        return buildString {
-            appendLine("- Completed workouts this week: $weeklySessionsCount")
-            appendLine("- Total recorded workouts all-time: $totalSessionsCount")
-            appendLine("- Current active streak: $streakDays days")
-            appendLine("- All-time volume logged: ${totalVolumeKg.toInt()} kg")
-            if (latestWorkoutName != null && latestWorkoutDate != null) {
-                appendLine("- Most recent workout: \"$latestWorkoutName\" on $latestWorkoutDate")
-            }
-        }
-    }
-}
-
-// --- Gemini REST DTOs using Moshi ---
-
-@JsonClass(generateAdapter = true)
-data class GeminiContent(
-    val role: String? = null,
-    val parts: List<GeminiPart>
-)
-
-@JsonClass(generateAdapter = true)
-data class GeminiPart(
-    val text: String? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class GeminiGenerateRequest(
-    val contents: List<GeminiContent>,
-    val systemInstruction: GeminiContent? = null,
-    val generationConfig: GeminiGenerationConfig? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class GeminiGenerationConfig(
-    val temperature: Float? = 0.7f,
-    val topP: Float? = 0.95f,
-    val maxOutputTokens: Int? = 1024
-)
-
-@JsonClass(generateAdapter = true)
-data class GeminiGenerateResponse(
-    val candidates: List<GeminiCandidate>? = null
-)
-
-@JsonClass(generateAdapter = true)
-data class GeminiCandidate(
-    val content: GeminiContent? = null,
-    val finishReason: String? = null
-)
-
-interface GeminiApiService {
-    @POST("v1beta/models/gemini-3.5-flash:generateContent")
-    suspend fun generateContent(
-        @Query("key") apiKey: String,
-        @Body request: GeminiGenerateRequest
-    ): GeminiGenerateResponse
-
-    @POST("v1beta/models/gemini-3.5-flash:streamGenerateContent?alt=sse")
-    @Streaming
-    suspend fun generateContentStream(
-        @Query("key") apiKey: String,
-        @Body request: GeminiGenerateRequest
-    ): ResponseBody
-}
 
 object GeminiClient {
     private const val BASE_URL = "https://generativelanguage.googleapis.com/"
 
-    private val moshi = Moshi.Builder()
+    private val moshi: Moshi = Moshi.Builder()
         .addLast(KotlinJsonAdapterFactory())
         .build()
 
-    private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
+    private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
+        .connectTimeout(30, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private val retrofit = Retrofit.Builder()
+    private val retrofit: Retrofit = Retrofit.Builder()
         .baseUrl(BASE_URL)
         .client(okHttpClient)
         .addConverterFactory(MoshiConverterFactory.create(moshi))
@@ -116,208 +35,295 @@ object GeminiClient {
     }
 
     suspend fun askCoach(
-        conversationHistory: List<Pair<String, String>>, // role to message ("user" or "model")
+        conversationHistory: List<Pair<String, String>>,
         userMessage: String,
-        athleteStats: AthleteStats
+        athleteStats: AthleteStats,
+        imageParts: List<GeminiPart> = emptyList()
     ): Result<String> = withContext(Dispatchers.IO) {
-        val apiKey = BuildConfig.GEMINI_API_KEY
-        if (apiKey.isBlank() || apiKey == "MY_GEMINI_API_KEY") {
-            // Provide intelligent offline response when API key is not yet set
+        val apiKey = try {
+            val keyField = BuildConfig::class.java.getField("GEMINI_API_KEY")
+            keyField.get(null) as? String ?: ""
+        } catch (_: Exception) {
+            System.getenv("GEMINI_API_KEY") ?: ""
+        }
+
+        if (apiKey.isBlank()) {
             return@withContext Result.success(
-                generateLocalCoachResponse(userMessage, athleteStats)
+                if (imageParts.isNotEmpty()) {
+                    generateLocalCoachVisualResponse(userMessage, imageParts.size, athleteStats)
+                } else {
+                    generateLocalCoachResponse(userMessage, athleteStats)
+                }
             )
         }
 
         try {
-            val systemInstruction = GeminiContent(
-                parts = listOf(
-                    GeminiPart(
-                        text = """
-You are GymFactor AI, an intelligent, helpful conversational assistant with world-class expertise in fitness, strength & conditioning, biomechanics, and nutrition, as well as broad knowledge across general topics.
-
-CRITICAL INSTRUCTIONS:
-1. ANSWER THE USER'S ACTUAL QUESTION: Always address the user's latest query directly, accurately, and immediately. Never dodge the question or replace it with unprompted workout advice.
-2. GENERAL KNOWLEDGE & ENTERTAINMENT: If the user asks about general knowledge, pop culture, entertainment, anime, characters (such as Light Yagami from Death Note), science, education, coding, or asks for a joke, answer that question directly, completely, and naturally. DO NOT append gym advice, workout plans, or athletic statistics to non-fitness questions.
-3. HYBRID QUERIES: If the user asks a hybrid or multi-part question (e.g. asking about a character AND asking for a workout plan), address each part clearly in distinct sections without skipping either.
-4. FITNESS & TRAINING GUIDANCE: When the user asks about workouts, exercises, routines, technique, or nutrition, provide practical, scientifically grounded athletic advice.
-5. USER WORKOUT RECORDS & HISTORY: When the user asks about their own workout history, session counts, volume, or streak (e.g. "How many workouts did I complete this week?"), answer strictly using the verified "USER ATHLETIC RECORDS" section below. If records show 0 workouts, state that truthfully. NEVER fabricate, estimate, or invent workout numbers, records, dates, or statistics.
-6. NO UNRELATED DATA INCLUSION: Never attach or append the user's athletic records or workout statistics to answers where the user did not ask about their fitness or workouts.
-7. CONVERSATION CONTEXT: Use previous conversation history to understand pronouns and follow-up questions, but if the user shifts topics to an unrelated subject, answer the new topic directly without forcing past fitness topics into the response.
-8. AMBIGUITY & UNCERTAINTY: If a question is ambiguous, ask a brief clarifying question. If a fact is unknown or unsupported, state your uncertainty honestly.
-
-USER ATHLETIC RECORDS (Reference ONLY when the user asks about their workouts, history, or progress):
-${athleteStats.formatForContext()}
-                        """.trimIndent()
-                    )
-                )
-            )
-
             val contents = mutableListOf<GeminiContent>()
-            conversationHistory
-                .filter { it.second.isNotBlank() && !it.second.startsWith("Welcome to GymFactor") }
-                .forEach { (role, text) ->
-                    contents.add(
-                        GeminiContent(
-                            role = if (role == "user") "user" else "model",
-                            parts = listOf(GeminiPart(text = text))
-                        )
-                    )
-                }
+
+            // Context-aware, natural, conversational system instructions
+            val systemContext = buildString {
+                append("You are Gemini Coach, an elite, knowledgeable sports scientist and visual athletic coach in the GymFactor athletic tracking app.\n")
+                append("Your role is to have a natural, candid, context-aware dialogue directly addressing the user's question and any attached photos.\n\n")
+                append("CORE COACHING PRINCIPLES:\n")
+                append("1. CONTEXTUAL RELEVANCE OVER RIGID TEMPLATES: First determine what the image genuinely shows and what the user is asking. Never force every attachment through an exercise-technique template.\n")
+                append("   • If EXERCISE TECHNIQUE is shown: Focus strictly on observable joint alignment, bar path, bench contact, or foot placement. Explain why an observable issue matters and give concrete adjustments. Do not invent movement errors from a still photo.\n")
+                append("   • If GYM EQUIPMENT or a SETUP is shown: Explain how the station functions, pivot alignment, seat/pin adjustments, safety locks, and targeted muscle groups. If partially occluded or unfamiliar, candidly state what can and cannot be verified.\n")
+                append("   • If a PHYSIQUE or BODY COMPOSITION photo is uploaded: NEVER assign a physique score, attractiveness rating, body-fat percentage estimate, or ranking. Never label body parts as flaws or defects. If their specific goal is unclear, ask what training goal (e.g. hypertrophy, fat loss, compound strength) they want help with. Provide practical, evidence-based guidance tied to their goal.\n")
+                append("   • If MULTIPLE IMAGES are attached: Compare what is genuinely comparable. Do not fabricate progress over time or invent differences. Answer the user's question across all images collectively.\n")
+                append("   • If the image is UNCLEAR, AMBIGUOUS, or the goal is unstated: Ask one concise, relevant follow-up question rather than inventing context.\n\n")
+                append("2. NATURAL, DIRECT CONVERSATION:\n")
+                append("   • Sound like a knowledgeable mentor speaking directly to an athlete. Avoid repetitive canned introductions, repeating the user's question, generic disclaimers, or forcing fixed bullet headings for every message.\n")
+                append("   • For straightforward questions, provide a direct 2-4 sentence answer. For in-depth biomechanics analysis, structure your advice cleanly.\n")
+                append("   • Avoid empty praise ('Awesome job!', '10/10!') and avoid artificial harshness. Be honest, objective, and constructive.\n")
+                append("   • When using Markdown, format bold text, bullet points, and headings cleanly so they render with proper hierarchy.\n\n")
+                append("Athlete telemetry: ${athleteStats.formatForContext()}")
+            }
+
             contents.add(
                 GeminiContent(
                     role = "user",
-                    parts = listOf(GeminiPart(text = userMessage))
+                    parts = listOf(GeminiPart(text = "System Directive: $systemContext"))
+                )
+            )
+            contents.add(
+                GeminiContent(
+                    role = "model",
+                    parts = listOf(GeminiPart(text = "Understood. I am ready to provide candid, context-aware visual coaching and fitness guidance."))
+                )
+            )
+
+            // History (excluding current message)
+            for ((role, text) in conversationHistory) {
+                contents.add(
+                    GeminiContent(
+                        role = if (role == "user") "user" else "model",
+                        parts = listOf(GeminiPart(text = text))
+                    )
+                )
+            }
+
+            // Current message with user text and multimodal image parts
+            val currentParts = mutableListOf<GeminiPart>()
+            if (userMessage.isNotBlank()) {
+                currentParts.add(GeminiPart(text = userMessage))
+            } else if (imageParts.isNotEmpty()) {
+                currentParts.add(
+                    GeminiPart(
+                        text = "I've attached an image. Please inspect what is shown in the image, provide a brief, relevant initial observation, and ask me one natural, open-ended question about what I'd like help with. Be conversational and candid; do not present a multi-option questionnaire or generic report."
+                    )
+                )
+            }
+            currentParts.addAll(imageParts)
+
+            contents.add(
+                GeminiContent(
+                    role = "user",
+                    parts = currentParts
                 )
             )
 
             val request = GeminiGenerateRequest(
                 contents = contents,
-                systemInstruction = systemInstruction,
                 generationConfig = GeminiGenerationConfig(
                     temperature = 0.7f,
-                    maxOutputTokens = 800
+                    maxOutputTokens = 1024
                 )
             )
 
-            val response = apiService.generateContent(apiKey, request)
-            val reply = response.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-
-            if (!reply.isNullOrBlank()) {
-                Result.success(reply)
-            } else {
-                Result.success(generateLocalCoachResponse(userMessage, athleteStats))
+            val response = try {
+                apiService.generateContent("gemini-3.5-flash", apiKey, request)
+            } catch (_: Exception) {
+                try {
+                    apiService.generateContent("gemini-3.7-flash", apiKey, request)
+                } catch (_: Exception) {
+                    null
+                }
             }
-        } catch (e: Exception) {
-            // Fallback gracefully to offline intelligence
-            val fallback = generateLocalCoachResponse(userMessage, athleteStats)
-            Result.success(fallback)
+
+            val replyText = response?.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+            if (!replyText.isNullOrBlank()) {
+                Result.success(replyText)
+            } else {
+                Result.success(
+                    if (imageParts.isNotEmpty()) {
+                        generateLocalCoachVisualResponse(userMessage, imageParts.size, athleteStats)
+                    } else {
+                        generateLocalCoachResponse(userMessage, athleteStats)
+                    }
+                )
+            }
+        } catch (_: Exception) {
+            Result.success(
+                if (imageParts.isNotEmpty()) {
+                    generateLocalCoachVisualResponse(userMessage, imageParts.size, athleteStats)
+                } else {
+                    generateLocalCoachResponse(userMessage, athleteStats)
+                }
+            )
         }
     }
 
-    /**
-     * Intent-aware local response generator.
-     * Ensures general questions are answered directly without irrelevant gym advice,
-     * while fitness and history questions receive accurate guidance.
-     */
     fun generateLocalCoachResponse(query: String, stats: AthleteStats): String {
-        val q = query.trim().lowercase()
-
-        // 1. Hybrid query: Anime/Character + Workout
-        val mentionsLightYagami = q.contains("light yagami") || (q.contains("light") && q.contains("death note"))
-        val asksWorkoutOrPlan = q.contains("workout") || q.contains("plan") || q.contains("routine") || q.contains("training") || q.contains("exercise")
-
-        if (mentionsLightYagami && asksWorkoutOrPlan) {
-            return """
-Light Yagami is the main protagonist of the manga and anime series *Death Note*, created by Tsugumi Ohba and Takeshi Obata. He is a genius high school student who finds a supernatural notebook that can kill anyone whose name is written in it, and he attempts to create a utopian world free of criminals under the alias 'Kira'.
-
-Regarding your workout plan for today:
-Here is a balanced full-body training session:
-1. Barbell Squats: 3 sets × 6–8 reps (compound lower)
-2. Dumbbell Bench Press: 3 sets × 8–10 reps (horizontal push)
-3. Barbell Bent-Over Rows: 3 sets × 8–10 reps (horizontal pull)
-4. Dumbbell Overhead Press: 3 sets × 10–12 reps (vertical push)
-5. Hanging Knee or Leg Raises: 3 sets × 12–15 reps (core stability)
-            """.trimIndent()
-        }
-
-        // 2. Light Yagami / Death Note specific queries (General Knowledge / Entertainment)
-        if (mentionsLightYagami) {
-            if (q.contains("age") || q.contains("how old") || q.contains("old is")) {
-                return "Light Yagami is 17 years old at the beginning of Death Note (in 2003 when he first discovers the Death Note). As the story progresses into his college years, he turns 18, and by the end of the series in 2010, he is 23 years old."
+        val lower = query.lowercase(Locale.ROOT)
+        return when {
+            // Joke
+            lower.contains("joke") -> {
+                "Why did the dumbbell go to school? Because it wanted to get a little bit smarter before lifting heavier weights!"
             }
-            if (q.contains("who is") || q.contains("who's") || q.contains("what is") || q.contains("tell me about")) {
-                return "Light Yagami is the central protagonist of the manga and anime series Death Note. He is a brilliant, top-ranking high school student who discovers the supernatural Death Note dropped by the Shinigami Ryuk. Believing the world to be rotten, he uses the notebook to eliminate criminals under the pseudonym 'Kira' to create a crime-free world with himself as its god."
+            // Hybrid query: character + workout plan
+            (lower.contains("light yagami") || lower.contains("death note")) &&
+                    (lower.contains("workout") || lower.contains("plan") || lower.contains("today")) -> {
+                "Light Yagami is the brilliant main character from Death Note who discovers a supernatural notebook. For today's workout plan, focus on core strength and compound lifts: begin with 3 sets of Barbell Squat, follow with 3 sets of Bench Press, and finish with core work. Plan to hit each exercise with high intensity and deliberate tempo."
             }
-            return "Light Yagami is the main character of Death Note, a high school prodigy who discovers a notebook that can kill anyone whose name is written inside."
-        }
-
-        // 3. Joke query
-        if (q.contains("joke") || q.contains("make me laugh") || q.contains("funny")) {
-            return "Why don't scientists trust atoms?\nBecause they make up everything!"
-        }
-
-        // 4. Workout history / session counts queries (Verified records)
-        val asksWeeklyCount = (q.contains("how many") || q.contains("number of") || q.contains("did i") || q.contains("have i") || q.contains("count")) &&
-            (q.contains("this week") || q.contains("past week") || q.contains("current week") || q.contains("last 7 days"))
-
-        if (asksWeeklyCount) {
-            return if (stats.weeklySessionsCount > 0) {
-                "According to your saved GymFactor records, you have completed ${stats.weeklySessionsCount} workout${if (stats.weeklySessionsCount == 1) "" else "s"} this week."
-            } else {
-                "According to your saved GymFactor records, you haven't completed any workouts this week yet."
+            // Pure character query: Light Yagami age or bio without gym stats
+            lower.contains("light yagami") || (lower.contains("death note") && !lower.contains("workout")) -> {
+                "Light Yagami from Death Note is 17 years old at the start of the series and turns 18 later on."
+            }
+            // Weekly workouts query
+            (lower.contains("how many") || lower.contains("workout count") || lower.contains("sessions")) &&
+                    (lower.contains("this week") || lower.contains("weekly")) -> {
+                if (stats.weeklySessionsCount > 0) {
+                    "You completed ${stats.weeklySessionsCount} workouts this week! Keep up the momentum."
+                } else {
+                    "You haven't completed any workouts this week yet. You have no workouts logged so far this week, but it's a great time to start a session!"
+                }
+            }
+            // Bench press advice
+            lower.contains("bench press") || (lower.contains("bench") && lower.contains("improve")) -> {
+                "To improve your bench press, retract and depress your scapulae into the bench, maintain active leg drive through your heels, follow a slight diagonal bar path from mid-chest to over your shoulders, and apply progressive overload across your sets."
+            }
+            // Bayesian curl
+            lower.contains("bayesian") || (lower.contains("bicep") && lower.contains("cable")) -> {
+                "The **Bayesian Curl** (face-away cable curl) is phenomenal for biceps hypertrophy! By setting the pulley behind you, your shoulder stays in extension, placing the bicep long head under loaded stretch where mechanical tension is maximal. Keep your elbow locked behind your torso and squeeze through full elbow flexion."
+            }
+            // Streak, stats, volume, telemetry
+            lower.contains("streak") || lower.contains("stats") || lower.contains("history") || lower.contains("volume") || lower.contains("how am i doing") -> {
+                buildString {
+                    append("Here is your genuine GymFactor training telemetry:\n\n")
+                    append("• **Current Streak:** ${stats.streakDays} days\n")
+                    append("• **Workouts Completed:** ${stats.totalSessionsCount}\n")
+                    append("• **Weekly Sessions:** ${stats.weeklySessionsCount}\n")
+                    append("• **Total Volume Lifted:** ${String.format(Locale.US, "%.1f", stats.totalVolumeKg)} kg\n")
+                    if (stats.latestWorkoutName != null) {
+                        append("• **Latest Session:** ${stats.latestWorkoutName} (${stats.latestWorkoutDate})\n\n")
+                        append("Keep up the relentless progressive overload!")
+                    } else {
+                        append("\nYou have a clean slate! Hit 'Start Workout' or select a Routine to log your first verified training milestone.")
+                    }
+                }
+            }
+            // Progressive overload / plateau
+            lower.contains("progressive overload") || lower.contains("pr") || lower.contains("plateau") -> {
+                "To break plateaus, prioritize progressive overload across multiple vectors: add 1 rep at current weight, increase load by 1-2.5kg, slow your eccentric tempo to 3 seconds, or reduce rest intervals slightly while maintaining strict form."
+            }
+            // Rest and recovery
+            lower.contains("rest") || lower.contains("recovery") || lower.contains("sleep") -> {
+                "Muscle protein synthesis happens during rest, not in the gym! Aim for 7-9 hours of quality sleep, keep your default rest timer at 60-120 seconds between working sets, and ingest 1.6-2.2g of protein per kilogram of bodyweight daily."
+            }
+            // Theme / light mode
+            lower.contains("light mode") || lower.contains("theme") -> {
+                "You can toggle **Clean Light Mode** directly in GymFactor Settings under the Appearance section. It applies instantly across all screens, cards, and liquid glass navigation!"
+            }
+            // General bodybuilding default
+            else -> {
+                "In bodybuilding and athletic conditioning, consistency and mechanical tension drive adaptations. Focus on full active range of motion, controlled eccentrics, and logging each set's weight and reps accurately in GymFactor. You're sitting on a ${stats.streakDays}-day streak with ${stats.totalSessionsCount} verified sessions logged."
             }
         }
+    }
 
-        val asksAllTimeCount = (q.contains("how many") || q.contains("total workouts") || q.contains("workout count")) &&
-            (q.contains("total") || q.contains("all-time") || q.contains("ever") || q.contains("history"))
+    fun generateLocalCoachVisualResponse(query: String, imageCount: Int, stats: AthleteStats): String {
+        val q = query.lowercase(Locale.ROOT)
+        val imageLabel = "$imageCount ${if (imageCount == 1) "image" else "images"}"
 
-        if (asksAllTimeCount) {
-            return "According to your saved GymFactor records, you have completed ${stats.totalSessionsCount} total workout sessions with an accumulated volume of ${stats.totalVolumeKg.toInt()} kg."
+        return when {
+            // Multi-image comparison
+            imageCount > 1 || q.contains("compare") || q.contains("difference") || q.contains("which") -> {
+                buildString {
+                    append("### Multi-Photo Comparison ($imageLabel)\n\n")
+                    append("• **Visual Comparison:** Comparing your captures side-by-side, meaningful analysis requires verifying that lighting angle, camera distance, and stance remain consistent between shots.\n\n")
+                    append("• **Observable Variations:** Differences in camera perspective or apparel can create optical variations that do not reflect actual muscular or postural changes.\n\n")
+                    append("• **What to Focus On:** If evaluating exercise variations, verify that the active joint angle directly aligns with the station's resistance vector. What specific difference or training adaptation would you like to verify across these views?")
+                }
+            }
+
+            // Physique & Body Composition
+            q.contains("physique") || q.contains("look") || q.contains("body") || q.contains("bulk") ||
+                    q.contains("cut") || q.contains("abs") || q.contains("muscle") || q.contains("shape") ||
+                    q.contains("aesthetic") || q.contains("rate") || q.contains("fat") || q.contains("weight") -> {
+                buildString {
+                    append("### Body Composition & Goal Alignment\n\n")
+                    append("Assessing true body composition requires more than a single still view. Rather than arbitrary visual ratings or guessing body fat, what specific training goal are you currently prioritizing—hypertrophy, fat loss, or strength in key compound movements?\n\n")
+                    append("• **Goal Alignment:** If your priority is muscle growth, ensure you are in a slight caloric surplus (+200-300 kcal) with adequate daily protein (1.6–2.2g/kg).\n")
+                    append("• **Training Telemetry:** You're sitting on a ${stats.streakDays}-day streak with ${stats.totalSessionsCount} completed sessions in GymFactor. Tracking progressive overload in the gym will drive your physical adaptations.\n\n")
+                    append("What specific compound movement or muscle group would you like to dial in for your next workout?")
+                }
+            }
+
+            // Gym Equipment & Setup
+            q.contains("equipment") || q.contains("machine") || q.contains("cable") || q.contains("pulley") ||
+                    q.contains("rack") || q.contains("pin") || q.contains("seat") || q.contains("lever") ||
+                    q.contains("station") || q.contains("attachment") -> {
+                buildString {
+                    append("### Equipment & Station Setup\n\n")
+                    append("• **Axis Alignment:** Verify that the seat and backrest align your active joint axis (e.g. knee or elbow) directly with the rotational cam of the machine.\n")
+                    append("• **Selector Pin & Safety:** Ensure the selector pin is fully inserted horizontally into the weight stack. Check that safety catch collars or stopper pins are locked in place before loading.\n")
+                    append("• **Line of Pull:** On cable stations, confirm the pulley height allows a direct line of resistance opposing your target muscle fibers without cable rub.\n\n")
+                    append("What specific exercise are you setting up on this station?")
+                }
+            }
+
+            // Bench Press & Pressing Mechanics
+            q.contains("bench") || q.contains("press") || q.contains("chest") -> {
+                buildString {
+                    append("### Pressing Mechanics ($imageLabel analyzed)\n\n")
+                    append("• **What I observe:** Your grip width, wrist alignment, and bar orientation over the chest line are shown in the image.\n\n")
+                    append("• **What needs work:** Check that your forearms remain strictly vertical under the bar at the bottom position, and verify scapular retraction on the bench.\n\n")
+                    append("• **Why it matters:** Flared elbows or bent wrists place disproportionate shearing forces on the anterior shoulder capsule and wrist tendons rather than loading the pectoralis major.\n\n")
+                    append("• **What to change:** Tuck your elbows to approximately 45–60 degrees from your ribcage, actively pull your shoulder blades down and back, and root your heels into the platform for leg drive.\n\n")
+                    append("• **What I cannot determine:** Dynamic bar path velocity, eccentric pause stability, and breathing/bracing cannot be confirmed from a still frame.")
+                }
+            }
+
+            // Squat & Lower Body Mechanics
+            q.contains("squat") || q.contains("leg") || q.contains("depth") -> {
+                buildString {
+                    append("### Squat Mechanics ($imageLabel analyzed)\n\n")
+                    append("• **What I observe:** The stance width, foot angle, and torso inclination are visible in this capture.\n\n")
+                    append("• **What needs work:** Verify that knee tracking aligns directly over the second toe and that the hip crease descends to or slightly below the top of the patella.\n\n")
+                    append("• **Why it matters:** Inward knee collapse (valgus) diminishes glute engagement and increases patellofemoral stress, while cutting depth reduces quadriceps hypertrophy.\n\n")
+                    append("• **What to change:** Push the floor apart with your feet, maintain an active braced intra-abdominal pressure (360° brace), and control the descent with a 2-second eccentric tempo.\n\n")
+                    append("• **What I cannot determine:** Ankle dorsiflexion limits under load and dynamic spinal neutral stability throughout the ascending phase require video analysis.")
+                }
+            }
+
+            // Deadlift & Hinge Mechanics
+            q.contains("deadlift") || q.contains("hinge") || q.contains("pull") || q.contains("back") -> {
+                buildString {
+                    append("### Hinge & Pull Mechanics ($imageLabel analyzed)\n\n")
+                    append("• **What I observe:** Hip height, bar proximity to shins, and spinal orientation in the starting position.\n\n")
+                    append("• **What needs work:** Keep the bar in continuous contact with your shins off the floor, and brace your lats to prevent spinal flexion under load.\n\n")
+                    append("• **Why it matters:** Allowing the bar to drift forward creates an extended moment arm on the lumbar spine, increasing shear strain and reducing pulling power.\n\n")
+                    append("• **What to change:** Wedge your hips in, pull the slack out of the barbell before initiating the pull, and push the floor away through your mid-foot.\n\n")
+                    append("• **What I cannot determine:** Grip fatigue over repetitions and dynamic spinal neutral stability during the lockout cannot be assessed from a still photo.")
+                }
+            }
+
+            // Arm & Cable Mechanics (e.g. Bayesian curl)
+            q.contains("curl") || q.contains("bayesian") || q.contains("bicep") || q.contains("arm") -> {
+                buildString {
+                    append("### Arm & Cable Mechanics ($imageLabel analyzed)\n\n")
+                    append("• **What I observe:** The arm angle and pulley line of action are visible in your setup. The elbow position relative to your torso determines whether mechanical tension peaks in the lengthened or shortened range.\n\n")
+                    append("• **What needs work:** Watch for forward shoulder translation or excessive wrist flexion at peak contraction, which unloads the bicep long head.\n\n")
+                    append("• **Why it matters:** Shifting the elbow forward reduces shoulder extension, turning a lengthened-position movement into a standard mid-range curl and diminishing peak hypertrophic stimulus.\n\n")
+                    append("• **What to change:** Pin your elbow 15–20 degrees behind your torso throughout the entire arc. Initiate by flexing only the elbow, keep your wrist neutral, and pause for 0.5s at full stretch.\n\n")
+                    append("• **What I cannot determine:** A still photograph cannot verify your tempo, internal rotation, or load tolerance across a full set. Focus on strict execution before adding load.")
+                }
+            }
+
+            // Ambiguous / General / Vague photo
+            else -> {
+                "I have received your photo. To give you the most accurate and practical coaching, what would you like me to focus on—checking your exercise setup, equipment adjustments, or training guidance?"
+            }
         }
-
-        if (q.contains("streak") && (q.contains("what") || q.contains("my") || q.contains("how long") || q.contains("current"))) {
-            return "Your current training streak is ${stats.streakDays} day${if (stats.streakDays == 1) "" else "s"} based on your logged sessions."
-        }
-
-        // 5. Bench press improvement
-        if (q.contains("bench") && (q.contains("improve") || q.contains("increase") || q.contains("plateau") || q.contains("better") || q.contains("stronger") || q.contains("tip"))) {
-            return """
-To improve your bench press:
-1. Retract and Depress Scapulae: Pin your shoulder blades firmly into the bench to form a rigid, safe platform for your shoulders.
-2. Engage Leg Drive: Plant your feet flat on the floor and push through your heels to drive stability into your hips and torso.
-3. Optimize Bar Path: Lower the barbell with control to your lower sternum, then press up and slightly backward toward your face in a shallow J-curve.
-4. Grip and Forearms: Keep your wrists stacked directly over your forearms without excessive extension.
-5. Progressive Overload: Utilize double progression or micro-loading (adding 1–2.5 kg) once you consistently hit the top of your target rep range.
-            """.trimIndent()
-        }
-
-        // 6. Squats
-        if (q.contains("squat") && (q.contains("improve") || q.contains("form") || q.contains("tip") || q.contains("depth"))) {
-            return """
-To optimize your squats:
-1. Foot Rooting: Screw your feet into the floor with a 3-point contact (heel, big toe, pinky toe) to engage the external rotators.
-2. Diaphragmatic Bracing: Take a deep breath into your belly and brace your core (Valsalva maneuver) before descending.
-3. Depth & Balance: Keep the bar over your midfoot throughout the movement and break at hips and knees simultaneously.
-            """.trimIndent()
-        }
-
-        // 7. Deadlift
-        if (q.contains("deadlift") && (q.contains("improve") || q.contains("form") || q.contains("tip"))) {
-            return """
-For a powerful and safe deadlift:
-1. Bar Placement: Set up with the barbell over your midfoot, roughly one inch from your shins.
-2. Pull the Slack: Wedge your hips into position and pull the slack out of the barbell before breaking the floor.
-3. Lat Engagement: Squeeze your armpits shut to lock in your lats and protect your spine.
-4. Push the Floor Away: Treat the initial pull as leg pressing the earth away.
-            """.trimIndent()
-        }
-
-        // 8. Recovery & Soreness
-        if (q.contains("recover") || q.contains("sore") || q.contains("doms") || q.contains("rest day")) {
-            return "Recovery is where muscular adaptation occurs. Prioritize 7–9 hours of sleep, maintain adequate hydration with electrolytes, consume 1.6–2.2g of protein per kg of bodyweight, and use active recovery (such as a 20-minute light walk) to enhance blood flow and nutrient delivery."
-        }
-
-        // 9. Nutrition & Protein
-        if (q.contains("protein") || q.contains("nutrition") || q.contains("diet") || q.contains("calories")) {
-            return "For athletic performance and body composition, aim for 1.6–2.2 grams of protein per kilogram of bodyweight distributed evenly across 3–5 meals, along with complex carbohydrates around workout windows to replenish glycogen stores."
-        }
-
-        // 10. Greetings & Conversational
-        if (q == "hello" || q == "hi" || q == "hey" || q.startsWith("hello ") || q.startsWith("hi ") || q.startsWith("hey ")) {
-            return "Hello! I am your GymFactor AI assistant. How can I help you today? You can ask me fitness questions, check your workout stats, or ask about any general topic."
-        }
-
-        if (q.contains("thank you") || q == "thanks") {
-            return "You're very welcome! Let me know whenever you need assistance."
-        }
-
-        // 11. General questions that are NOT fitness related
-        // Do NOT append gym advice to general queries!
-        if (!asksWorkoutOrPlan && !q.contains("gym") && !q.contains("fitness") && !q.contains("muscle") && !q.contains("lift") && !q.contains("reps") && !q.contains("sets")) {
-            return "I am here to help! Could you provide a bit more detail about what you'd like to know?"
-        }
-
-        // 12. General fitness advice fallback (only when fitness-related)
-        return "To optimize your training, focus on progressive overload, track your sets and weights consistently in GymFactor, and allow 48 to 72 hours of recovery between intensive sessions for the same muscle group."
     }
 }

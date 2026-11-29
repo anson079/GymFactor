@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WorkoutDao {
-    // Routines
     @Query("SELECT * FROM workout_routines ORDER BY isFavorite DESC, name ASC")
     fun getAllRoutines(): Flow<List<WorkoutRoutineEntity>>
 
@@ -31,14 +30,13 @@ interface WorkoutDao {
     @Query("DELETE FROM workout_routines WHERE id = :id")
     suspend fun deleteRoutine(id: String)
 
-    // Sessions / Workout Logs
     @Query("SELECT * FROM workout_sessions ORDER BY startTimeMillis DESC")
     fun getAllSessions(): Flow<List<WorkoutSessionEntity>>
 
     @Query("SELECT * FROM workout_sessions WHERE isCompleted = 1 ORDER BY startTimeMillis DESC")
     fun getCompletedSessions(): Flow<List<WorkoutSessionEntity>>
 
-    @Query("SELECT * FROM workout_sessions WHERE isCompleted = 1 AND startTimeMillis >= :startMillis AND startTimeMillis <= :endMillis ORDER BY startTimeMillis DESC")
+    @Query("SELECT * FROM workout_sessions WHERE startTimeMillis >= :startMillis AND startTimeMillis <= :endMillis ORDER BY startTimeMillis DESC")
     fun getSessionsInRange(startMillis: Long, endMillis: Long): Flow<List<WorkoutSessionEntity>>
 
     @Query("SELECT * FROM workout_sessions WHERE id = :id LIMIT 1")
@@ -47,18 +45,29 @@ interface WorkoutDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertSession(session: WorkoutSessionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSessions(sessions: List<WorkoutSessionEntity>)
+
     @Update
     suspend fun updateSession(session: WorkoutSessionEntity)
 
     @Query("DELETE FROM workout_sessions WHERE id = :id")
     suspend fun deleteSession(id: String)
 
-    // Sets
+    @Query("DELETE FROM workout_sessions WHERE id LIKE 'init_session_%'")
+    suspend fun deleteInitialDemoSessions()
+
+    @Query("DELETE FROM workout_sessions")
+    suspend fun deleteAllSessions()
+
     @Query("SELECT * FROM workout_sets WHERE sessionId = :sessionId ORDER BY setNumber ASC")
     fun getSetsForSession(sessionId: String): Flow<List<WorkoutSetEntity>>
 
     @Query("SELECT * FROM workout_sets WHERE exerciseId = :exerciseId AND isCompleted = 1 ORDER BY timestamp DESC")
     fun getCompletedSetsForExercise(exerciseId: String): Flow<List<WorkoutSetEntity>>
+
+    @Query("SELECT * FROM workout_sets WHERE isCompleted = 1 ORDER BY timestamp DESC")
+    fun getAllCompletedSets(): Flow<List<WorkoutSetEntity>>
 
     @Query("SELECT MAX(weightKg) FROM workout_sets WHERE exerciseId = :exerciseId AND isCompleted = 1")
     suspend fun getMaxWeightForExercise(exerciseId: String): Double?
@@ -77,4 +86,10 @@ interface WorkoutDao {
 
     @Query("DELETE FROM workout_sets WHERE sessionId = :sessionId")
     suspend fun deleteSetsForSession(sessionId: String)
+
+    @Query("DELETE FROM workout_sets WHERE sessionId LIKE 'init_session_%'")
+    suspend fun deleteInitialDemoSets()
+
+    @Query("DELETE FROM workout_sets")
+    suspend fun deleteAllSets()
 }

@@ -1,33 +1,21 @@
 package com.example.ui.theme
 
 import android.app.Activity
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-class GymThemeState(
-    initialTheme: AppColorTheme = AppColorTheme.ATHLETIC_LIME,
-    initialDarkMode: Boolean = true
-) {
-    var activeTheme by mutableStateOf(initialTheme)
-    var isDarkMode by mutableStateOf(initialDarkMode)
-}
+val LocalGymThemeState = staticCompositionLocalOf { GymThemeState() }
 
-val LocalGymThemeState = compositionLocalOf { GymThemeState() }
-
-private fun getDarkColorScheme(accentTheme: AppColorTheme) = darkColorScheme(
+private fun getDarkColorScheme(accentTheme: AppColorTheme): ColorScheme = darkColorScheme(
     primary = accentTheme.primaryColor,
     onPrimary = Color.Black,
     primaryContainer = accentTheme.containerColor,
@@ -36,34 +24,37 @@ private fun getDarkColorScheme(accentTheme: AppColorTheme) = darkColorScheme(
     onSecondary = Color.Black,
     secondaryContainer = BrightCyanContainer,
     onSecondaryContainer = BrightCyanAccent,
-    background = AthleticBackground,
-    onBackground = TextPrimary,
-    surface = AthleticCardSurface,
-    onSurface = TextPrimary,
-    surfaceVariant = AthleticCardSurfaceElevated,
-    onSurfaceVariant = TextSecondary,
-    outline = GlassBorder,
-    outlineVariant = GlassBorderSubtle,
+    background = DarkAthleticBackground,
+    onBackground = DarkTextPrimary,
+    surface = DarkAthleticCardSurface,
+    onSurface = DarkTextPrimary,
+    surfaceVariant = DarkAthleticCardSurfaceElevated,
+    onSurfaceVariant = DarkTextSecondary,
     error = DangerRed,
-    onError = Color.White
+    onError = Color.White,
+    outline = DarkGlassBorder,
+    outlineVariant = DarkGlassBorderSubtle
 )
 
-private fun getLightColorScheme(accentTheme: AppColorTheme) = lightColorScheme(
+private fun getLightColorScheme(accentTheme: AppColorTheme): ColorScheme = lightColorScheme(
     primary = accentTheme.primaryColor,
     onPrimary = Color.Black,
     primaryContainer = accentTheme.containerColor,
     onPrimaryContainer = Color.Black,
     secondary = BrightCyanAccent,
     onSecondary = Color.White,
-    background = Color(0xFFF1F5F9),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1),
+    secondaryContainer = BrightCyanContainer,
+    onSecondaryContainer = Color.Black,
+    background = LightAthleticBackground,
+    onBackground = LightTextPrimary,
+    surface = LightAthleticCardSurface,
+    onSurface = LightTextPrimary,
+    surfaceVariant = LightAthleticCardSurfaceElevated,
+    onSurfaceVariant = LightTextSecondary,
     error = DangerRed,
-    onError = Color.White
+    onError = Color.White,
+    outline = LightGlassBorder,
+    outlineVariant = LightGlassBorderSubtle
 )
 
 @Composable
@@ -82,10 +73,11 @@ fun AppTheme(
         SideEffect {
             val window = (view.context as? Activity)?.window
             if (window != null) {
-                window.statusBarColor = colorScheme.background.toArgb()
-                window.navigationBarColor = colorScheme.background.toArgb()
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !gymThemeState.isDarkMode
-                WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !gymThemeState.isDarkMode
+                window.statusBarColor = android.graphics.Color.TRANSPARENT
+                window.navigationBarColor = android.graphics.Color.TRANSPARENT
+                val insetsController = WindowCompat.getInsetsController(window, view)
+                insetsController.isAppearanceLightStatusBars = !gymThemeState.isDarkMode
+                insetsController.isAppearanceLightNavigationBars = !gymThemeState.isDarkMode
             }
         }
     }

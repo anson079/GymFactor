@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface SocialDao {
-    @Query("SELECT * FROM friends ORDER BY isOnline DESC, username ASC")
+    @Query("SELECT * FROM friends ORDER BY isOnline DESC, streakDays DESC")
     fun getAllFriends(): Flow<List<FriendEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -20,4 +20,10 @@ interface SocialDao {
 
     @Query("DELETE FROM friends WHERE id = :id")
     suspend fun deleteFriend(id: String)
+
+    @Query("DELETE FROM friends WHERE id LIKE 'friend_%'")
+    suspend fun deleteInitialDemoFriends()
+
+    @Query("DELETE FROM friends")
+    suspend fun deleteAllFriends()
 }

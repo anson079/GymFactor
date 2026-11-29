@@ -1,11 +1,10 @@
 package com.example.ui.screens.history
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,24 +16,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.FormatListBulleted
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,25 +45,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.WeightUnit
 import com.example.data.local.entity.WorkoutSessionEntity
 import com.example.data.repository.GymRepository
 import com.example.ui.components.GlassCard
-import com.example.ui.components.NeonBadge
-import com.example.ui.theme.AthleticBackground
-import com.example.ui.theme.AthleticCardSurface
-import com.example.ui.theme.AthleticCardSurfaceElevated
 import com.example.ui.theme.DangerRed
 import com.example.ui.theme.ElectricLime
-import com.example.ui.theme.GlassBorder
-import com.example.ui.theme.GlassBorderHighlight
 import com.example.ui.theme.GlassBorderSubtle
 import com.example.ui.theme.GlassSurface
-import com.example.ui.theme.PrGold
+import com.example.ui.theme.GlassSurfaceElevated
+import com.example.ui.theme.LocalGymThemeState
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -79,15 +70,26 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
+/**
+ * Modes of history viewing: Calendar-centric day-by-day exploration or full chronological list.
+ */
+enum class HistoryViewMode {
+    CALENDAR,
+    ALL_LOGS
+}
+
 @Composable
 fun HistoryScreen(
     repository: GymRepository,
     modifier: Modifier = Modifier
 ) {
     val coroutineScope = rememberCoroutineScope()
-    val allSessions by repository.completedSessions.collectAsState(initial = emptyList())
+    val completedSessions by repository.completedSessions.collectAsState(initial = emptyList())
+    val themeState = LocalGymThemeState.current
 
-    // Calendar state
+    var viewMode by remember { mutableStateOf(HistoryViewMode.CALENDAR) }
+
+    // Calendar state: defaults to current local date
     val todayCal = remember { Calendar.getInstance() }
     val todayYear = remember { todayCal.get(Calendar.YEAR) }
     val todayMonth = remember { todayCal.get(Calendar.MONTH) }
@@ -100,57 +102,26 @@ fun HistoryScreen(
     var selectedMonth by remember { mutableIntStateOf(todayMonth) }
     var selectedDay by remember { mutableIntStateOf(todayDay) }
 
-    // Toggle between "Selected Date" and "All Workouts"
-    var showAllWorkouts by remember { mutableStateOf(false) }
-
-    // Compute month start and end millis for reactive range query
-    val (startOfMonthMillis, endOfMonthMillis) = remember(displayedYear, displayedMonth) {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, displayedYear)
-            set(Calendar.MONTH, displayedMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val start = cal.timeInMillis
-        val maxDay = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-        cal.set(Calendar.DAY_OF_MONTH, maxDay)
-        cal.set(Calendar.HOUR_OF_DAY, 23)
-        cal.set(Calendar.MINUTE, 59)
-        cal.set(Calendar.SECOND, 59)
-        cal.set(Calendar.MILLISECOND, 999)
-        val end = cal.timeInMillis
-        Pair(start, end)
-    }
-
-    val monthSessions by repository.getSessionsInRange(startOfMonthMillis, endOfMonthMillis)
-        .collectAsState(initial = emptyList())
-
-    // Set of day numbers in displayed month that contain completed workouts
-    val workoutDaysInDisplayedMonth = remember(monthSessions) {
-        val days = mutableSetOf<Int>()
+    // Group real completed sessions by local date key "$year-$month-$dayOfMonth"
+    val sessionsByDateKey = remember(completedSessions) {
+        val map = mutableMapOf<String, MutableList<WorkoutSessionEntity>>()
         val cal = Calendar.getInstance()
-        monthSessions.forEach { session ->
-            cal.timeInMillis = session.startTimeMillis
-            days.add(cal.get(Calendar.DAY_OF_MONTH))
+        completedSessions.forEach { session ->
+            val ts = if (session.dateEpochMillis > 0L) session.dateEpochMillis else session.startTimeMillis
+            cal.timeInMillis = ts
+            val key = "${cal.get(Calendar.YEAR)}-${cal.get(Calendar.MONTH)}-${cal.get(Calendar.DAY_OF_MONTH)}"
+            map.getOrPut(key) { mutableListOf() }.add(session)
         }
-        days
+        map
     }
 
-    // Workouts on the selected date
-    val selectedDateWorkouts = remember(allSessions, selectedYear, selectedMonth, selectedDay) {
-        val cal = Calendar.getInstance()
-        allSessions.filter { session ->
-            cal.timeInMillis = session.startTimeMillis
-            cal.get(Calendar.YEAR) == selectedYear &&
-                cal.get(Calendar.MONTH) == selectedMonth &&
-                cal.get(Calendar.DAY_OF_MONTH) == selectedDay
-        }
+    // Sessions for currently selected date
+    val selectedDateKey = "$selectedYear-$selectedMonth-$selectedDay"
+    val selectedDateSessions = remember(sessionsByDateKey, selectedDateKey) {
+        sessionsByDateKey[selectedDateKey] ?: emptyList()
     }
 
-    // Selected date formatted title
+    // Formatted selected date header
     val selectedDateFormatted = remember(selectedYear, selectedMonth, selectedDay) {
         val cal = Calendar.getInstance().apply {
             set(Calendar.YEAR, selectedYear)
@@ -158,868 +129,498 @@ fun HistoryScreen(
             set(Calendar.DAY_OF_MONTH, selectedDay)
         }
         val isToday = (selectedYear == todayYear && selectedMonth == todayMonth && selectedDay == todayDay)
-        val dayNameFormat = SimpleDateFormat("EEEE, MMM d", Locale.getDefault())
-        val dateStr = dayNameFormat.format(cal.time)
-        if (isToday) "Today • $dateStr" else dateStr
+        val dateText = SimpleDateFormat("EEEE, MMMM d, yyyy", Locale.getDefault()).format(cal.time)
+        if (isToday) "Today • $dateText" else dateText
     }
 
-    LazyColumn(
+    // Monthly activity metrics for displayed month
+    val monthlySessions = remember(completedSessions, displayedYear, displayedMonth) {
+        val cal = Calendar.getInstance()
+        completedSessions.filter { session ->
+            val ts = if (session.dateEpochMillis > 0L) session.dateEpochMillis else session.startTimeMillis
+            cal.timeInMillis = ts
+            cal.get(Calendar.YEAR) == displayedYear && cal.get(Calendar.MONTH) == displayedMonth
+        }
+    }
+    val monthlyWorkoutsCount = monthlySessions.size
+    val monthlyDurationSeconds = remember(monthlySessions) {
+        monthlySessions.sumOf { it.durationSeconds }
+    }
+    val monthlyVolumeDisplay = remember(monthlySessions, themeState.weightUnit) {
+        monthlySessions.sumOf { s ->
+            if (themeState.weightUnit == WeightUnit.KG) {
+                if (s.totalVolumeKg > 0.0) s.totalVolumeKg else WeightUnit.lbsToKg(s.totalVolumeLbs)
+            } else {
+                if (s.totalVolumeLbs > 0.0) s.totalVolumeLbs else WeightUnit.kgToLbs(s.totalVolumeKg)
+            }
+        }
+    }
+
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(AthleticBackground)
-            .padding(horizontal = 16.dp),
-        contentPadding = PaddingValues(top = 16.dp, bottom = 100.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .statusBarsPadding()
+            .padding(horizontal = 20.dp)
     ) {
-        // 1. History Screen Header
-        item {
+        // Top Header
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Column {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Workout History",
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                color = TextPrimary,
-                                fontWeight = FontWeight.Black
-                            )
-                        )
-                        Text(
-                            text = "${allSessions.size} total sessions recorded",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
-                        )
-                    }
-
-                    if (monthSessions.isNotEmpty()) {
-                        NeonBadge(text = "${monthSessions.size} THIS MONTH")
-                    }
-                }
+                Text(
+                    text = "Workout History",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "${completedSessions.size} logged sessions",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted
+                )
             }
         }
 
-        // 2. Interactive Workout Calendar Card
-        item {
-            WorkoutCalendarCard(
-                displayedYear = displayedYear,
-                displayedMonth = displayedMonth,
-                selectedYear = selectedYear,
-                selectedMonth = selectedMonth,
-                selectedDay = selectedDay,
-                todayYear = todayYear,
-                todayMonth = todayMonth,
-                todayDay = todayDay,
-                workoutDays = workoutDaysInDisplayedMonth,
-                onPreviousMonth = {
-                    if (displayedMonth == 0) {
-                        displayedMonth = 11
-                        displayedYear--
-                    } else {
-                        displayedMonth--
-                    }
-                },
-                onNextMonth = {
-                    if (displayedMonth == 11) {
-                        displayedMonth = 0
-                        displayedYear++
-                    } else {
-                        displayedMonth++
-                    }
-                },
-                onJumpToToday = {
-                    displayedYear = todayYear
-                    displayedMonth = todayMonth
-                    selectedYear = todayYear
-                    selectedMonth = todayMonth
-                    selectedDay = todayDay
-                },
-                onSelectDate = { day ->
-                    selectedYear = displayedYear
-                    selectedMonth = displayedMonth
-                    selectedDay = day
-                    showAllWorkouts = false
-                }
+        // Segmented Liquid Glass View Selector (Calendar vs All Logs)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(GlassSurface)
+                .border(1.dp, GlassBorderSubtle, RoundedCornerShape(14.dp))
+                .padding(4.dp)
+                .testTag("history_view_mode_toggle"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            HistoryViewModeTab(
+                text = "Calendar",
+                icon = Icons.Default.CalendarMonth,
+                isSelected = viewMode == HistoryViewMode.CALENDAR,
+                onClick = { viewMode = HistoryViewMode.CALENDAR },
+                modifier = Modifier.weight(1f),
+                testTag = "history_tab_calendar"
+            )
+            HistoryViewModeTab(
+                text = "All Logs (${completedSessions.size})",
+                icon = Icons.Default.FormatListBulleted,
+                isSelected = viewMode == HistoryViewMode.ALL_LOGS,
+                onClick = { viewMode = HistoryViewMode.ALL_LOGS },
+                modifier = Modifier.weight(1f),
+                testTag = "history_tab_all_logs"
             )
         }
 
-        // 3. View Mode Switcher: "Selected Date" vs "All History"
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    HistoryViewChip(
-                        label = "Selected Date (${selectedDateWorkouts.size})",
-                        isSelected = !showAllWorkouts,
-                        onClick = { showAllWorkouts = false }
-                    )
-                    HistoryViewChip(
-                        label = "All Workouts (${allSessions.size})",
-                        isSelected = showAllWorkouts,
-                        onClick = { showAllWorkouts = true }
-                    )
-                }
+        Spacer(modifier = Modifier.height(14.dp))
 
-                if (!showAllWorkouts && (selectedYear != todayYear || selectedMonth != todayMonth || selectedDay != todayDay)) {
-                    Text(
-                        text = "Reset to Today",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable {
-                                displayedYear = todayYear
-                                displayedMonth = todayMonth
-                                selectedYear = todayYear
-                                selectedMonth = todayMonth
-                                selectedDay = todayDay
+        when (viewMode) {
+            HistoryViewMode.CALENDAR -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                    contentPadding = PaddingValues(bottom = 110.dp)
+                ) {
+                    // 1. Monthly Workout Calendar Card
+                    item {
+                        WorkoutHistoryCalendarView(
+                            displayedYear = displayedYear,
+                            displayedMonth = displayedMonth,
+                            selectedYear = selectedYear,
+                            selectedMonth = selectedMonth,
+                            selectedDay = selectedDay,
+                            sessionsByDateKey = sessionsByDateKey,
+                            onPreviousMonth = {
+                                if (displayedMonth == 0) {
+                                    displayedMonth = 11
+                                    displayedYear -= 1
+                                } else {
+                                    displayedMonth -= 1
+                                }
+                            },
+                            onNextMonth = {
+                                if (displayedMonth == 11) {
+                                    displayedMonth = 0
+                                    displayedYear += 1
+                                } else {
+                                    displayedMonth += 1
+                                }
+                            },
+                            onSelectDate = { y, m, d ->
+                                selectedYear = y
+                                selectedMonth = m
+                                selectedDay = d
+                                if (m != displayedMonth || y != displayedYear) {
+                                    displayedYear = y
+                                    displayedMonth = m
+                                }
+                            },
+                            onJumpToToday = {
+                                val now = Calendar.getInstance()
+                                displayedYear = now.get(Calendar.YEAR)
+                                displayedMonth = now.get(Calendar.MONTH)
+                                selectedYear = displayedYear
+                                selectedMonth = displayedMonth
+                                selectedDay = now.get(Calendar.DAY_OF_MONTH)
+                            },
+                            monthlyWorkoutsCount = monthlyWorkoutsCount,
+                            monthlyDurationSeconds = monthlyDurationSeconds,
+                            monthlyVolumeDisplay = monthlyVolumeDisplay,
+                            weightUnit = themeState.weightUnit
+                        )
+                    }
+
+                    // 2. Selected Date Header & Workouts Count Badge
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = selectedDateFormatted,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = TextPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp
+                            )
+
+                            if (selectedDateSessions.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+                                        .border(
+                                            1.dp,
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                                            RoundedCornerShape(8.dp)
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = "${selectedDateSessions.size} ${if (selectedDateSessions.size == 1) "workout" else "workouts"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
-                            .padding(horizontal = 6.dp, vertical = 4.dp)
-                    )
+                        }
+                    }
+
+                    // 3. Workouts on Selected Date (or Rest Day Empty State)
+                    if (selectedDateSessions.isEmpty()) {
+                        item {
+                            GlassCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("calendar_rest_day_card"),
+                                shape = RoundedCornerShape(18.dp),
+                                backgroundColor = GlassSurface,
+                                borderColor = GlassBorderSubtle
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.EventBusy,
+                                        contentDescription = null,
+                                        tint = TextMuted,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Text(
+                                        text = "Rest Day",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = TextPrimary,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text(
+                                        text = "No completed workouts logged on this date.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextMuted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(selectedDateSessions) { session ->
+                            HistorySessionItem(
+                                session = session,
+                                repository = repository,
+                                onDeleteSession = {
+                                    coroutineScope.launch {
+                                        repository.deleteSession(session.id)
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
-        }
 
-        // 4. Header for the current list view
-        item {
-            if (!showAllWorkouts) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarToday,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = selectedDateFormatted,
-                            style = MaterialTheme.typography.titleMedium.copy(
+            HistoryViewMode.ALL_LOGS -> {
+                if (completedSessions.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(32.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.History,
+                                contentDescription = null,
+                                tint = TextMuted,
+                                modifier = Modifier.size(48.dp)
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "No Workouts Logged Yet",
+                                style = MaterialTheme.typography.titleMedium,
                                 color = TextPrimary,
                                 fontWeight = FontWeight.Bold
                             )
-                        )
-                    }
-
-                    if (selectedDateWorkouts.isNotEmpty()) {
-                        Text(
-                            text = "${selectedDateWorkouts.size} logged",
-                            style = MaterialTheme.typography.labelSmall.copy(
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Complete a workout session to see real weight, rep, and volume history.",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted,
-                                fontWeight = FontWeight.SemiBold
+                                textAlign = TextAlign.Center
                             )
-                        )
-                    }
-                }
-            } else {
-                Text(
-                    text = "Complete Chronological History",
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
-        }
-
-        // 5. Workouts List (either selected date workouts or all workouts)
-        val displayList = if (showAllWorkouts) allSessions else selectedDateWorkouts
-
-        if (displayList.isEmpty()) {
-            item {
-                CalendarEmptyState(
-                    isDateFilter = !showAllWorkouts,
-                    dateLabel = selectedDateFormatted,
-                    onViewAllClick = { showAllWorkouts = true }
-                )
-            }
-        } else {
-            items(displayList, key = { it.id }) { session ->
-                HistorySessionCard(
-                    session = session,
-                    repository = repository,
-                    onDelete = {
-                        coroutineScope.launch {
-                            repository.deleteSession(session.id)
                         }
                     }
-                )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(top = 4.dp, bottom = 110.dp)
+                    ) {
+                        items(completedSessions) { session ->
+                            HistorySessionItem(
+                                session = session,
+                                repository = repository,
+                                onDeleteSession = {
+                                    coroutineScope.launch {
+                                        repository.deleteSession(session.id)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/**
+ * Segmented Glass Tab Item
+ */
 @Composable
-private fun WorkoutCalendarCard(
-    displayedYear: Int,
-    displayedMonth: Int,
-    selectedYear: Int,
-    selectedMonth: Int,
-    selectedDay: Int,
-    todayYear: Int,
-    todayMonth: Int,
-    todayDay: Int,
-    workoutDays: Set<Int>,
-    onPreviousMonth: () -> Unit,
-    onNextMonth: () -> Unit,
-    onJumpToToday: () -> Unit,
-    onSelectDate: (Int) -> Unit
+private fun HistoryViewModeTab(
+    text: String,
+    icon: ImageVector,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    testTag: String = ""
 ) {
-    val monthTitle = remember(displayedYear, displayedMonth) {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, displayedYear)
-            set(Calendar.MONTH, displayedMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
-        }
-        val format = SimpleDateFormat("MMMM yyyy", Locale.getDefault())
-        format.format(cal.time)
-    }
+    val interactionSource = remember { MutableInteractionSource() }
 
-    val daysInMonthData = remember(displayedYear, displayedMonth) {
-        val cal = Calendar.getInstance().apply {
-            set(Calendar.YEAR, displayedYear)
-            set(Calendar.MONTH, displayedMonth)
-            set(Calendar.DAY_OF_MONTH, 1)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .background(GlassSurfaceElevated)
+                        .border(1.dp, ElectricLime.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(vertical = 8.dp, horizontal = 12.dp)
+            .testTag(testTag),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (isSelected) ElectricLime else TextMuted,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isSelected) TextPrimary else TextMuted,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                fontSize = 12.sp
+            )
         }
-        val maxDays = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
-        val firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
-        // Convert so Monday = 0, Sunday = 6
-        val leadingBlanks = (firstDayOfWeek - Calendar.MONDAY + 7) % 7
-        Pair(maxDays, leadingBlanks)
     }
+}
 
-    val maxDays = daysInMonthData.first
-    val leadingBlanks = daysInMonthData.second
-    val dayNames = listOf("M", "T", "W", "T", "F", "S", "S")
+@Composable
+fun HistorySessionItem(
+    session: WorkoutSessionEntity,
+    repository: GymRepository,
+    onDeleteSession: () -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val sets by repository.getSetsForSession(session.id).collectAsState(initial = emptyList())
+
+    val dateFormat = remember { SimpleDateFormat("EEE, MMM d • h:mm a", Locale.getDefault()) }
+    val dateStr = remember(session.dateEpochMillis) { dateFormat.format(Date(session.dateEpochMillis)) }
 
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("workout_calendar_card"),
-        shape = RoundedCornerShape(20.dp)
+            .clickable { expanded = !expanded }
+            .testTag("history_session_${session.id}"),
+        shape = RoundedCornerShape(18.dp),
+        backgroundColor = GlassSurface,
+        borderColor = GlassBorderSubtle
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            // Month navigation header
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = monthTitle,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            color = TextPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        text = session.routineName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${workoutDays.size} active workout days",
-                        style = MaterialTheme.typography.labelSmall.copy(color = TextMuted)
+                        text = dateStr,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
                     )
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Today button
-                    val isCurrentlyViewingTodayMonth = (displayedYear == todayYear && displayedMonth == todayMonth)
-                    if (!isCurrentlyViewingTodayMonth) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f))
-                                .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                                .clickable(onClick = onJumpToToday)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = "Today",
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(6.dp))
-                    }
-
-                    // Month left/right buttons
-                    IconButton(
-                        onClick = onPreviousMonth,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(AthleticCardSurface)
-                            .testTag("calendar_prev_month")
-                    ) {
+                    IconButton(onClick = onDeleteSession) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = "Previous Month",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(20.dp)
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Delete session",
+                            tint = DangerRed.copy(alpha = 0.7f),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
-
-                    Spacer(modifier = Modifier.width(6.dp))
-
-                    IconButton(
-                        onClick = onNextMonth,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(AthleticCardSurface)
-                            .testTag("calendar_next_month")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = "Next Month",
-                            tint = TextPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Day of week labels (M, T, W, T, F, S, S)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceAround
-            ) {
-                dayNames.forEach { dayName ->
-                    Text(
-                        text = dayName,
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = TextMuted,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        ),
-                        modifier = Modifier.width(36.dp)
+                    Icon(
+                        imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                        contentDescription = "Toggle sets",
+                        tint = TextMuted,
+                        modifier = Modifier.size(20.dp)
                     )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Calendar days grid: 7 items per row
-            val totalCells = leadingBlanks + maxDays
-            val rowCount = (totalCells + 6) / 7
-
-            for (rowIndex in 0 until rowCount) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 3.dp),
-                    horizontalArrangement = Arrangement.SpaceAround
-                ) {
-                    for (colIndex in 0 until 7) {
-                        val cellIndex = rowIndex * 7 + colIndex
-                        if (cellIndex < leadingBlanks || cellIndex >= totalCells) {
-                            // Blank cell
-                            Spacer(modifier = Modifier.width(36.dp))
-                        } else {
-                            val dayNumber = cellIndex - leadingBlanks + 1
-                            val isSelected = (displayedYear == selectedYear && displayedMonth == selectedMonth && dayNumber == selectedDay)
-                            val isToday = (displayedYear == todayYear && displayedMonth == todayMonth && dayNumber == todayDay)
-                            val hasWorkout = workoutDays.contains(dayNumber)
-
-                            CalendarDayCell(
-                                dayNumber = dayNumber,
-                                isSelected = isSelected,
-                                isToday = isToday,
-                                hasWorkout = hasWorkout,
-                                onClick = { onSelectDate(dayNumber) }
-                            )
-                        }
-                    }
                 }
             }
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Calendar Legend
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Workout Completed",
-                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp)
-                )
-
-                Spacer(modifier = Modifier.width(18.dp))
-
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f), RoundedCornerShape(3.dp))
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Today",
-                    style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 10.sp)
-                )
+            // Metrics Row
+            val themeState = LocalGymThemeState.current
+            val displayVolume = if (themeState.weightUnit == WeightUnit.KG) {
+                if (session.totalVolumeKg > 0.0) session.totalVolumeKg else WeightUnit.lbsToKg(session.totalVolumeLbs)
+            } else {
+                if (session.totalVolumeLbs > 0.0) session.totalVolumeLbs else WeightUnit.kgToLbs(session.totalVolumeKg)
             }
-        }
-    }
-}
-
-@Composable
-private fun CalendarDayCell(
-    dayNumber: Int,
-    isSelected: Boolean,
-    isToday: Boolean,
-    hasWorkout: Boolean,
-    onClick: () -> Unit
-) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-
-    val cellBackground = when {
-        isSelected -> primaryColor.copy(alpha = 0.22f)
-        else -> Color.Transparent
-    }
-
-    val cellBorderModifier = when {
-        isSelected -> Modifier.border(1.5.dp, primaryColor, RoundedCornerShape(10.dp))
-        isToday -> Modifier.border(1.dp, TextPrimary.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-        else -> Modifier
-    }
-
-    val textColor = when {
-        isSelected -> primaryColor
-        isToday -> TextPrimary
-        hasWorkout -> TextPrimary
-        else -> TextSecondary
-    }
-
-    val fontWeight = when {
-        isSelected || isToday -> FontWeight.Bold
-        hasWorkout -> FontWeight.SemiBold
-        else -> FontWeight.Normal
-    }
-
-    Column(
-        modifier = Modifier
-            .size(36.dp, 44.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(cellBackground)
-            .then(cellBorderModifier)
-            .clickable(onClick = onClick)
-            .testTag("calendar_day_$dayNumber"),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(
-            text = "$dayNumber",
-            style = MaterialTheme.typography.bodyMedium.copy(
-                color = textColor,
-                fontWeight = fontWeight,
-                fontSize = 13.sp
-            )
-        )
-
-        // Subtle indicator for completed workout
-        Spacer(modifier = Modifier.height(3.dp))
-        if (hasWorkout) {
-            Box(
-                modifier = Modifier
-                    .size(5.dp)
-                    .clip(CircleShape)
-                    .background(if (isSelected) primaryColor else primaryColor.copy(alpha = 0.9f))
-            )
-        } else {
-            Spacer(modifier = Modifier.size(5.dp))
-        }
-    }
-}
-
-@Composable
-private fun HistoryViewChip(
-    label: String,
-    isSelected: Boolean,
-    onClick: () -> Unit
-) {
-    val primaryColor = MaterialTheme.colorScheme.primary
-
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isSelected) primaryColor.copy(alpha = 0.16f) else AthleticCardSurface)
-            .border(
-                1.dp,
-                if (isSelected) primaryColor.copy(alpha = 0.6f) else GlassBorderSubtle,
-                RoundedCornerShape(14.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                color = if (isSelected) primaryColor else TextMuted,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-            )
-        )
-    }
-}
-
-@Composable
-private fun CalendarEmptyState(
-    isDateFilter: Boolean,
-    dateLabel: String,
-    onViewAllClick: () -> Unit
-) {
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 32.dp, horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(AthleticCardSurfaceElevated)
-                    .border(1.dp, GlassBorderSubtle, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.CalendarMonth,
-                    contentDescription = null,
-                    tint = TextMuted,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = if (isDateFilter) "No Workouts on $dateLabel" else "No Workouts Logged Yet",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                ),
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(6.dp))
-
-            Text(
-                text = if (isDateFilter)
-                    "Select another date with a green dot (•) or complete a training session today to record activity."
-                else
-                    "Start a workout from the Home screen or training plans to see your history logged here.",
-                style = MaterialTheme.typography.bodySmall.copy(
-                    color = TextMuted,
-                    textAlign = TextAlign.Center
-                ),
-                modifier = Modifier.padding(horizontal = 16.dp)
-            )
-
-            if (isDateFilter) {
-                Spacer(modifier = Modifier.height(16.dp))
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .clickable(onClick = onViewAllClick)
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text(
-                        text = "View All History",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun HistorySessionCard(
-    session: WorkoutSessionEntity,
-    repository: GymRepository,
-    onDelete: () -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    val sets by repository.getSetsForSession(session.id).collectAsState(initial = emptyList())
-
-    val dateFormat = remember { SimpleDateFormat("EEE, MMM dd • h:mm a", Locale.getDefault()) }
-    val dateString = remember(session.startTimeMillis) { dateFormat.format(Date(session.startTimeMillis)) }
-
-    val durationText = remember(session.durationSeconds) {
-        val mins = session.durationSeconds / 60
-        val secs = session.durationSeconds % 60
-        "${mins}m ${secs}s"
-    }
-
-    GlassCard(
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag("history_card_${session.id}"),
-        shape = RoundedCornerShape(18.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarToday,
-                        contentDescription = null,
-                        tint = TextMuted,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = dateString,
-                        style = MaterialTheme.typography.labelSmall.copy(color = TextMuted)
-                    )
-                }
-
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.DeleteOutline,
-                        contentDescription = "Delete",
-                        tint = DangerRed.copy(alpha = 0.7f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                MetricItem(label = "TIME", value = formatDuration(session.durationSeconds))
+                MetricItem(label = "VOLUME", value = "${"%.1f".format(displayVolume)} ${themeState.weightUnit.shortLabel}")
+                MetricItem(label = "SETS", value = "${session.completedSetsCount}")
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = session.routineName,
-                    style = MaterialTheme.typography.titleLarge.copy(
-                        color = TextPrimary,
+            // Expanded Sets Breakdown
+            AnimatedVisibility(visible = expanded) {
+                Column(modifier = Modifier.padding(top = 14.dp)) {
+                    Text(
+                        text = "Logged Sets Breakdown",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.Bold
-                    ),
-                    modifier = Modifier.weight(1f)
-                )
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                if (session.totalPrCount > 0) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(PrGold.copy(alpha = 0.16f))
-                            .border(1.dp, PrGold.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Star,
-                            contentDescription = null,
-                            tint = PrGold,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
+                    val groupedByExercise = sets.groupBy { it.exerciseName }
+                    groupedByExercise.forEach { (exerciseName, exSets) ->
                         Text(
-                            text = "${session.totalPrCount} PR",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = PrGold,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 10.sp
-                            )
+                            text = exerciseName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.SemiBold
                         )
-                    }
-                }
-            }
-
-            if (session.notes.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "“${session.notes}”",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Metrics row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(AthleticCardSurface.copy(alpha = 0.6f))
-                    .border(1.dp, GlassBorderSubtle, RoundedCornerShape(12.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Timer,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
-                        Text(text = "DURATION", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.sp))
-                        Text(text = durationText, style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                    }
-                }
-
-                Box(modifier = Modifier.width(1.dp).height(24.dp).background(GlassBorderSubtle))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.TrendingUp,
-                        contentDescription = null,
-                        tint = Color(0xFF38BDF8),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
-                        Text(text = "VOLUME", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.sp))
-                        Text(text = "${session.totalVolumeKg.toInt()} kg", style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                    }
-                }
-
-                Box(modifier = Modifier.width(1.dp).height(24.dp).background(GlassBorderSubtle))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.FitnessCenter,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Column {
-                        Text(text = "SETS", style = MaterialTheme.typography.labelSmall.copy(color = TextMuted, fontSize = 9.sp))
-                        Text(text = "${session.totalSetsCompleted}", style = MaterialTheme.typography.bodyMedium.copy(color = TextPrimary, fontWeight = FontWeight.Bold))
-                    }
-                }
-            }
-
-            // Expand sets breakdown
-            if (sets.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { expanded = !expanded }
-                        .padding(horizontal = 4.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (expanded) "Hide Breakdown" else "View Sets Breakdown (${sets.size} sets)",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            color = MaterialTheme.colorScheme.primary,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                    Icon(
-                        imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = expanded,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(AthleticBackground.copy(alpha = 0.5f))
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        sets.forEach { s ->
+                        exSets.forEach { setItem ->
+                            val displayWeight = if (themeState.weightUnit == WeightUnit.KG) {
+                                if (setItem.weightKg > 0.0) setItem.weightKg else WeightUnit.lbsToKg(setItem.weightLbs)
+                            } else {
+                                if (setItem.weightLbs > 0.0) setItem.weightLbs else WeightUnit.kgToLbs(setItem.weightKg)
+                            }
+                            val weightStr = WeightUnit.formatWeight(displayWeight)
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 2.dp, horizontal = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(12.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = "Set ${s.setNumber}",
-                                        style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
-                                    )
-                                    if (s.isPr) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = "PR",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                color = PrGold,
-                                                fontWeight = FontWeight.Black,
-                                                fontSize = 9.sp
-                                            )
-                                        )
-                                    }
-                                }
                                 Text(
-                                    text = "${s.weightKg} kg × ${s.reps} reps",
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
+                                    text = "Set ${setItem.setOrder}:",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted
+                                )
+                                Text(
+                                    text = "$weightStr ${themeState.weightUnit.shortLabel} × ${setItem.reps} reps",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun MetricItem(label: String, value: String) {
+    Column {
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextMuted, fontSize = 9.sp)
+        Text(text = value, style = MaterialTheme.typography.bodyMedium, color = TextPrimary, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun formatDuration(seconds: Long): String {
+    val mins = seconds / 60
+    val secs = seconds % 60
+    return "${mins}m ${secs}s"
 }

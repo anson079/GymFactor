@@ -8,10 +8,23 @@ data class ExerciseEntity(
     @PrimaryKey
     val id: String,
     val name: String,
-    val muscleGroup: String, // e.g. "Chest", "Back", "Legs", "Shoulders", "Arms", "Core"
-    val equipment: String, // e.g. "Barbell", "Dumbbell", "Cable", "Machine", "Bodyweight"
+    val muscleGroup: String,
+    val equipment: String,
     val secondaryMuscles: String = "",
     val instructions: String = "",
     val isCustom: Boolean = false,
-    val visualAssetId: String = "" // e.g. "barbell_bench", "dumbbell_curl", "squat"
+    val visualAssetId: String = "",
+    val aliases: String = "",
+    val category: String = "",
+    val movementType: String = "Compound",
+    val primaryMuscle: String = "",
+    val mechanics: String = "Compound",
+    val forceType: String = "Push",
+    val trackingType: String = "WEIGHT_AND_REPS",
+    val startingPosition: String = "",
+    val executionCues: String = "",
+    val commonMistakes: String = "",
+    val variations: String = "",
+    val alternatives: String = "",
+    val isFavorite: Boolean = false
 )

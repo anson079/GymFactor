@@ -12,13 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -32,129 +29,106 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AppColorTheme
-import com.example.ui.theme.AthleticCardSurface
-import com.example.ui.theme.AthleticCardSurfaceElevated
-import com.example.ui.theme.GlassBorder
-import com.example.ui.theme.GlassBorderHighlight
-import com.example.ui.theme.LocalGymThemeState
+import com.example.ui.theme.GlassBorderSubtle
+import com.example.ui.theme.GlassSurface
+import com.example.ui.theme.GymThemeState
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
 
 @Composable
 fun ColorThemeSelectorCard(
+    themeState: GymThemeState,
     modifier: Modifier = Modifier
 ) {
-    val themeState = LocalGymThemeState.current
-
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp)
+        shape = RoundedCornerShape(20.dp),
+        backgroundColor = GlassSurface,
+        borderColor = GlassBorderSubtle
     ) {
         Column(modifier = Modifier.padding(18.dp)) {
             Text(
-                text = "Accent Palette",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    color = TextPrimary,
-                    fontWeight = FontWeight.Bold
-                )
+                text = "Accent Color Scheme",
+                style = MaterialTheme.typography.titleSmall,
+                color = TextPrimary,
+                fontWeight = FontWeight.Bold
             )
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Select your high-performance neon accent",
-                style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary),
-                modifier = Modifier.padding(bottom = 14.dp)
+                text = "Personalize your Liquid Glass highlights",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextMuted
             )
+            Spacer(modifier = Modifier.height(14.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                AppColorTheme.values().forEach { theme ->
+                AppColorTheme.entries.forEach { theme ->
                     val isSelected = themeState.activeTheme == theme
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                    Box(
                         modifier = Modifier
-                            .clickable { themeState.activeTheme = theme }
-                            .testTag("theme_color_${theme.name.lowercase()}")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(theme.primaryColor)
-                                .border(
-                                    width = if (isSelected) 3.dp else 1.dp,
-                                    color = if (isSelected) Color.White else GlassBorder,
-                                    shape = CircleShape
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (isSelected) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = "Selected",
-                                    tint = Color.Black,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = theme.displayName.split(" ").first(),
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                color = if (isSelected) theme.primaryColor else TextMuted,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                fontSize = 10.sp
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(theme.primaryColor)
+                            .border(
+                                width = if (isSelected) 3.dp else 1.dp,
+                                color = if (isSelected) Color.White else Color.Transparent,
+                                shape = CircleShape
                             )
-                        )
+                            .clickable { themeState.setActiveTheme(theme) }
+                            .testTag("theme_color_${theme.name.lowercase()}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Selected",
+                                tint = Color.Black,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Dark / Light Mode Switch
+            // Clean Light Mode Switch
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(AthleticCardSurfaceElevated)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (themeState.isDarkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
-                        contentDescription = null,
-                        tint = themeState.activeTheme.primaryColor,
-                        modifier = Modifier.size(22.dp)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (themeState.isDarkMode) "Midnight Dark Mode" else "Clean Light Mode",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(
-                            text = if (themeState.isDarkMode) "Midnight Dark Mode" else "Clean Light Mode",
-                            style = MaterialTheme.typography.titleSmall.copy(
-                                color = TextPrimary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                        Text(
-                            text = if (themeState.isDarkMode) "Deep navy-black high contrast" else "Bright daylight theme",
-                            style = MaterialTheme.typography.bodySmall.copy(color = TextMuted)
-                        )
-                    }
+                    Text(
+                        text = if (themeState.isDarkMode) "Deep navy-black high contrast" else "Bright daylight theme",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
                 }
 
                 Switch(
-                    checked = themeState.isDarkMode,
-                    onCheckedChange = { themeState.isDarkMode = it },
+                    checked = !themeState.isDarkMode,
+                    onCheckedChange = { isLightMode ->
+                        themeState.setDarkMode(!isLightMode)
+                    },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = themeState.activeTheme.primaryColor,
-                        checkedTrackColor = themeState.activeTheme.containerColor
-                    )
+                        checkedThumbColor = Color.Black,
+                        checkedTrackColor = themeState.activeTheme.primaryColor,
+                        uncheckedThumbColor = Color.LightGray,
+                        uncheckedTrackColor = Color(0xFF1E293B)
+                    ),
+                    modifier = Modifier.testTag("clean_light_mode_switch")
                 )
             }
         }

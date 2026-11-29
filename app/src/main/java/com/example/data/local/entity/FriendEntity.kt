@@ -7,10 +7,12 @@ import androidx.room.PrimaryKey
 data class FriendEntity(
     @PrimaryKey
     val id: String,
-    val username: String,
-    val avatarInitials: String,
-    val level: String = "Athletic Pro",
-    val statusText: String = "Crushed Push Day",
+    val username: String = "",
+    val userId: String = id,
+    val displayName: String = username,
+    val avatarInitials: String = "",
+    val level: String = "Athlete",
+    val statusText: String = "",
     val isOnline: Boolean = false,
-    val streakDays: Int = 12
+    val streakDays: Int = 0
 )
